@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  --bg: #0a1018;
-  --panel: #0f1822;
-  --panel2: #101b26;
-  --accent: #81d6ba;
-  --accent2: #9eebd4;
-  --text: #e8f1f5;
-  --muted: #90a9b1;
-  --line: #314653;
+  --bg: #0a0c0f;
+  --panel: #12161b;
+  --panel2: #171c22;
+  --accent: #c4cbd3;
+  --accent2: #e0e5ea;
+  --text: #edf1f4;
+  --muted: #9ba4ad;
+  --line: #323b44;
   --error: #ff808f;
 }
 
@@ -18,7 +18,7 @@
 body {
   margin: 0;
   font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  background: radial-gradient(ellipse at 15% 0%, #193139 0, transparent 42%), var(--bg);
+  background: radial-gradient(ellipse at 15% 0%, #1a2027 0, transparent 42%), var(--bg);
   color: var(--text);
 }
 
@@ -103,14 +103,14 @@ body {
   align-items: center;
   padding: 4px 10px;
   border-radius: 20px;
-  border: 1px solid #2c6556;
+  border: 1px solid #47515c;
   color: var(--accent2);
   font-size: 12px;
-  background: #173c36;
+  background: #252c34;
 }
 
 .pill-accent {
-  color: #09221c;
+  color: #0f1318;
   border-color: transparent;
   background: var(--accent);
   font-weight: 600;
@@ -138,12 +138,12 @@ body {
 }
 
 .graph-bg {
-  fill: #0b141e;
+  fill: #0f1318;
   stroke: var(--line);
 }
 
 .edge {
-  stroke: #3c5360;
+  stroke: #505a64;
   stroke-width: 1.5;
   opacity: 0.75;
 }
@@ -154,7 +154,7 @@ body {
 
 .node {
   fill: var(--accent);
-  stroke: #d7e9ed;
+  stroke: #e3e8ed;
   stroke-width: 1;
 }
 
@@ -163,7 +163,7 @@ body {
 }
 
 .node-score {
-  fill: #09221c;
+  fill: #0f1318;
   font-weight: 700;
   font-size: 11px;
 }
@@ -178,7 +178,7 @@ body {
 .idea-item {
   text-align: left;
   border: 1px solid var(--line);
-  background: #0b141e;
+  background: #0f1318;
   color: var(--text);
   border-radius: 12px;
   padding: 11px;
@@ -190,12 +190,12 @@ body {
 
 .idea-item:hover {
   transform: translateY(-1px);
-  border-color: #3c5360;
+  border-color: #586370;
 }
 
 .idea-item.active {
-  border-color: #2c6556;
-  box-shadow: 0 0 0 1px #2c6556 inset;
+  border-color: #697481;
+  box-shadow: 0 0 0 1px #697481 inset;
 }
 
 .idea-item span {
@@ -258,12 +258,12 @@ body {
 }
 
 .chat-bubble.assistant {
-  background: #0b141e;
+  background: #0f1318;
 }
 
 .chat-bubble.user {
-  background: #173c36;
-  border-color: #2c6556;
+  background: #252c34;
+  border-color: #47515c;
 }
 
 .chat-form {
@@ -274,7 +274,7 @@ body {
 
 .chat-form input {
   width: 100%;
-  background: #0b141e;
+  background: #0f1318;
   border: 1px solid var(--line);
   color: var(--text);
   border-radius: 10px;
@@ -285,7 +285,7 @@ body {
   border: 0;
   border-radius: 10px;
   background: var(--accent);
-  color: #09221c;
+  color: #0f1318;
   font-weight: 600;
   padding: 10px 12px;
   cursor: pointer;
@@ -305,7 +305,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px;
-  background: #0b141e;
+  background: #0f1318;
 }
 
 .market-card p,
