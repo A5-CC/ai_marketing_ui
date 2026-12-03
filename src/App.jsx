@@ -270,9 +270,8 @@ export default function App() {
 
         <section className="chat-panel card">
           <div className="panel-head">
-            <h2>Research</h2>
+            <h2>Chat</h2>
           </div>
-          <p className="chat-caption">Ask for niches, then review top ideas below.</p>
 
           <div className="chat-history">
             {chatHistory.map((msg, idx) => (
@@ -292,38 +291,6 @@ export default function App() {
               {chatLoading ? 'Thinking...' : 'Send'}
             </button>
           </form>
-
-          <p className="chat-caption">Top ideas</p>
-
-          <div className="market-results">
-            {loading ? (
-              <div className="loading">Loading top ideas...</div>
-            ) : marketResults.length === 0 ? (
-              <div className="empty">No top ideas available right now.</div>
-            ) : (
-              marketResults.map((idea) => (
-                <article
-                  key={idea.id}
-                  className={selectedIdea?.id === idea.id ? 'market-card active' : 'market-card'}
-                  onClick={() => selectIdea(idea.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      selectIdea(idea.id)
-                    }
-                  }}
-                >
-                  <h4>{idea.title}</h4>
-                  <p>{idea.gap}</p>
-                  <small>
-                    Demand {idea.demand_score} • Competition {idea.competition_score} • Opportunity {idea.opportunity_score}
-                  </small>
-                </article>
-              ))
-            )}
-          </div>
         </section>
       </main>
     </div>
