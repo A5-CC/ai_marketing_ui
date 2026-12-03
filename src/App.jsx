@@ -29,8 +29,11 @@ export default function App() {
   const [selectedIdea, setSelectedIdea] = useState(null)
   const [password, setPassword] = useState('')
   const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
+  const [chatInput, setChatInput] = useState('')
+  const [chatHistory, setChatHistory] = useState([])
   const [marketResults, setMarketResults] = useState([])
   const [loading, setLoading] = useState(true)
+  const [chatLoading, setChatLoading] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -63,6 +66,15 @@ export default function App() {
 
         const initialIdeas = broadSearch.ideas || []
         setMarketResults(initialIdeas)
+        setChatHistory([
+          {
+            role: 'assistant',
+            text:
+              initialIdeas.length > 0
+                ? `Top themes found: ${initialIdeas.map((idea) => idea.title).join(', ')}`
+                : 'No broad opportunities found yet. Try a niche prompt.'
+          }
+        ])
       } catch (err) {
         if (!active) return
         if (String(err.message).startsWith('401:')) {
@@ -116,11 +128,49 @@ export default function App() {
     }
   }
 
+  async function runMarketSearch(event) {
+    event.preventDefault()
+    const query = chatInput.trim()
+    if (!query) return
+
+    setChatHistory((prev) => [...prev, { role: 'user', text: query }])
+    setChatInput('')
+
+    try {
+      setChatLoading(true)
+      setError('')
+      const result = await api.searchMarket(query, 10)
+      const refinedIdeas = result.ideas || []
+      setMarketResults(refinedIdeas)
+      setChatHistory((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          text:
+            refinedIdeas.length > 0
+              ? `Refined results: ${refinedIdeas.map((idea) => idea.title).join(', ')}`
+              : 'No matching ideas for that niche yet. Try another prompt.'
+        }
+      ])
+    } catch (err) {
+      if (String(err.message).startsWith('401:')) {
+        api.logout()
+        setIsAuthed(false)
+        setError('Session expired. Sign in again.')
+        return
+      }
+      setError(err.message)
+    } finally {
+      setChatLoading(false)
+    }
+  }
+
   function logout() {
     api.logout()
     setIsAuthed(false)
     setIdeas([])
     setSelectedIdea(null)
+    setChatHistory([])
     setMarketResults([])
   }
 
@@ -220,9 +270,30 @@ export default function App() {
 
         <section className="chat-panel card">
           <div className="panel-head">
-            <h2>Top Ideas</h2>
+            <h2>Research</h2>
           </div>
-          <p className="chat-caption">Broad market opportunities based on current research.</p>
+          <p className="chat-caption">Ask for niches, then review top ideas below.</p>
+
+          <div className="chat-history">
+            {chatHistory.map((msg, idx) => (
+              <div key={`${msg.role}-${idx}`} className={msg.role === 'user' ? 'chat-bubble user' : 'chat-bubble assistant'}>
+                {msg.text}
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={runMarketSearch} className="chat-form">
+            <input
+              placeholder="Ask for a product niche..."
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+            />
+            <button type="submit" disabled={chatLoading}>
+              {chatLoading ? 'Thinking...' : 'Send'}
+            </button>
+          </form>
+
+          <p className="chat-caption">Top ideas</p>
 
           <div className="market-results">
             {loading ? (
