@@ -177,6 +177,45 @@ export default function App() {
               </div>
             )}
           </section>
+
+          <section className="metrics-panel card">
+            <p className="panel-kicker">Selected Idea Metrics</p>
+            {!selectedIdea ? (
+              <div className="empty">Select an idea card to view platform sales metrics.</div>
+            ) : (
+              <>
+                <div className="idea-meta">
+                  <h3>{selectedIdea.title}</h3>
+                  <p>{selectedIdea.problem}</p>
+                  <p>
+                    <strong>Gap:</strong> {selectedIdea.gap}
+                  </p>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Platform</th>
+                      <th>Listings</th>
+                      <th>Sales / Week</th>
+                      <th>Avg Price (USD)</th>
+                      <th>Est. Monthly Revenue (USD)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedIdea.platforms.map((platform) => (
+                      <tr key={platform.name}>
+                        <td>{platform.name}</td>
+                        <td>{platform.listing_count}</td>
+                        <td>{platform.sales_frequency_per_week}</td>
+                        <td>{platform.avg_price_usd}</td>
+                        <td>{platform.est_monthly_revenue_usd}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </section>
         </div>
 
         <section className="chat-panel card">
@@ -214,45 +253,6 @@ export default function App() {
               ))
             )}
           </div>
-
-          <section className="metrics-panel">
-            <p className="panel-kicker">Selected Idea Metrics</p>
-            {!selectedIdea ? (
-              <div className="empty">Select a top idea card to view platform sales metrics.</div>
-            ) : (
-              <>
-                <div className="idea-meta">
-                  <h3>{selectedIdea.title}</h3>
-                  <p>{selectedIdea.problem}</p>
-                  <p>
-                    <strong>Gap:</strong> {selectedIdea.gap}
-                  </p>
-                </div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Platform</th>
-                      <th>Listings</th>
-                      <th>Sales / Week</th>
-                      <th>Avg Price (USD)</th>
-                      <th>Est. Monthly Revenue (USD)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedIdea.platforms.map((platform) => (
-                      <tr key={platform.name}>
-                        <td>{platform.name}</td>
-                        <td>{platform.listing_count}</td>
-                        <td>{platform.sales_frequency_per_week}</td>
-                        <td>{platform.avg_price_usd}</td>
-                        <td>{platform.est_monthly_revenue_usd}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-          </section>
         </section>
       </main>
     </div>
