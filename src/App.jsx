@@ -201,9 +201,6 @@ export default function App() {
               <div />
               <div className="panel-actions">
                 <span className="pill">{ideas.length} ideas</span>
-                <button className="ghost-button" onClick={logout} type="button">
-                  Log out
-                </button>
               </div>
             </div>
 
