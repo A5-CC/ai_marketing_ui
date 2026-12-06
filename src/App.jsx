@@ -1,37 +1,301 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
+import { loadStripe } from '@stripe/stripe-js'
 import { api } from './api'
+import logo from './assets/logo.png'
+import heroImage from './assets/marketing-hero.svg'
 
-function LoginGate({ password, onPasswordChange, onSubmit, loading, error }) {
+const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
+const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
+
+function SiteHeader({ activePage, onNavigate, isAuthed }) {
   return (
-    <div className="login-wrap">
-      <section className="login-card card">
-        <h2>Sign in</h2>
-        <p className="chat-caption">Enter workspace password to access product research data.</p>
-        {error ? <div className="error">{error}</div> : null}
-        <form onSubmit={onSubmit} className="chat-form">
+    <header className="site-header card">
+      <button type="button" className="brand" onClick={() => onNavigate('home')}>
+        <img src={logo} alt="Atom 5" className="brand-logo" />
+        <span className="brand-marketing">| Marketing</span>
+      </button>
+
+      <nav className="site-nav">
+        <button type="button" className={activePage === 'home' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('home')}>
+          Home
+        </button>
+        <button type="button" className={activePage === 'about' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('about')}>
+          About Us
+        </button>
+        <button type="button" className={activePage === 'signup' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('signup')}>
+          Sign Up
+        </button>
+        <button type="button" className={activePage === 'login' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
+          {isAuthed ? 'Portal' : 'Portal Login'}
+        </button>
+      </nav>
+    </header>
+  )
+}
+
+function HomePage({ onNavigate }) {
+  return (
+    <section className="card landing-card">
+      <h1>Lead Generation & Buyer Intent Portal</h1>
+      <p className="subtitle">
+        We run and optimize ads for your business, identify likely buyers, and deliver form-qualified leads with transparent pricing.
+      </p>
+      <img src={heroImage} alt="Marketing funnel and lead intelligence visual" className="hero-image" />
+      <div className="hero-actions">
+        <button type="button" className="primary-button" onClick={() => onNavigate('signup')}>
+          Start Sign Up
+        </button>
+        <button type="button" className="ghost-button" onClick={() => onNavigate('about')}>
+          Learn More
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function AboutPage() {
+  return (
+    <section className="card content-card">
+      <h2>About Us</h2>
+      <p>
+        We help businesses buy better leads. Our backend creates and manages ad campaigns, scores audience intent signals, and tracks
+        qualified conversion events.
+      </p>
+      <p>
+        When a potential customer submits a lead form, your account is charged a lead cost calculated by campaign performance,
+        competition, and conversion quality.
+      </p>
+      <ul className="about-list">
+        <li>AI-assisted ad creation and targeting</li>
+        <li>Lead quality scoring and buyer-likelihood ranking</li>
+        <li>Transparent lead pricing and reporting</li>
+      </ul>
+    </section>
+  )
+}
+
+function LoginPage({ password, onPasswordChange, onSubmit, loading, error }) {
+  return (
+    <section className="card auth-card">
+      <h2>Portal Login</h2>
+      <p className="chat-caption">Enter workspace password to access client lead dashboards.</p>
+      {error ? <div className="error">{error}</div> : null}
+      <form onSubmit={onSubmit} className="stack-form">
+        <label>
+          Password
           <input
             type="password"
             placeholder="Workspace password"
             value={password}
             onChange={(e) => onPasswordChange(e.target.value)}
           />
-          <button type="submit" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign in'}
-          </button>
-        </form>
-      </section>
-    </div>
+        </label>
+        <button className="primary-button" type="submit" disabled={loading}>
+          {loading ? 'Signing in...' : 'Sign in'}
+        </button>
+      </form>
+    </section>
   )
 }
 
-export default function App() {
+function SignupPaymentForm({ formData, setFormData, setupIntentSecret, stripeReady, onSignedUp }) {
+  const stripe = useStripe()
+  const elements = useElements()
+  const [processing, setProcessing] = useState(false)
+  const [feedback, setFeedback] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+
+    if (!formData.business_name.trim() || !formData.product_url.trim() || !formData.description.trim()) {
+      setFeedback('Please complete all business details fields.')
+      return
+    }
+
+    const spendCap = Number(formData.max_spend_per_lead_usd)
+    if (!Number.isFinite(spendCap) || spendCap <= 0) {
+      setFeedback('Please enter a valid spend cap per lead in USD.')
+      return
+    }
+
+    if (!stripe || !elements) {
+      setFeedback('Stripe is still loading. Please wait a moment.')
+      return
+    }
+
+    try {
+      setProcessing(true)
+      setFeedback('')
+
+      const { error: stripeError, setupIntent } = await stripe.confirmSetup({
+        elements,
+        redirect: 'if_required'
+      })
+
+      if (stripeError) {
+        setFeedback(stripeError.message || 'Unable to save payment method.')
+        return
+      }
+
+      await api.signupBusiness({
+        business_name: formData.business_name,
+        product_url: formData.product_url,
+        description: formData.description,
+        max_spend_per_lead_usd: spendCap,
+        payment_method_id: setupIntent?.payment_method,
+        setup_intent_id: setupIntent?.id
+      })
+
+      setFormData({ business_name: '', product_url: '', description: '', max_spend_per_lead_usd: '' })
+      setFeedback('Signup successful. Your account is pending activation.')
+      onSignedUp()
+    } catch (err) {
+      setFeedback(err.message || 'Signup failed. Please try again.')
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  return (
+    <form className="stack-form" onSubmit={submit}>
+      <label>
+        Business Name
+        <input
+          value={formData.business_name}
+          onChange={(e) => setFormData((prev) => ({ ...prev, business_name: e.target.value }))}
+          placeholder="Acme Roofing LLC"
+        />
+      </label>
+
+      <label>
+        Product / Service Link
+        <input
+          value={formData.product_url}
+          onChange={(e) => setFormData((prev) => ({ ...prev, product_url: e.target.value }))}
+          placeholder="https://yourbusiness.com/offer"
+        />
+      </label>
+
+      <label>
+        Product / Service Description
+        <textarea
+          value={formData.description}
+          onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+          placeholder="Describe what you sell, target customer, and goals."
+          rows={4}
+        />
+      </label>
+
+      <label>
+        Max Spend Per Lead (USD)
+        <input
+          type="number"
+          min="1"
+          step="0.01"
+          value={formData.max_spend_per_lead_usd}
+          onChange={(e) => setFormData((prev) => ({ ...prev, max_spend_per_lead_usd: e.target.value }))}
+          placeholder="50"
+        />
+      </label>
+
+      <label>
+        Card Details (Stripe)
+        <div className="stripe-shell">
+          <PaymentElement />
+        </div>
+      </label>
+
+      {feedback ? <div className="inline-feedback">{feedback}</div> : null}
+
+      <button className="primary-button" type="submit" disabled={processing || !stripeReady || !setupIntentSecret}>
+        {processing ? 'Submitting...' : 'Create Business Account'}
+      </button>
+    </form>
+  )
+}
+
+function SignupPage() {
+  const [formData, setFormData] = useState({
+    business_name: '',
+    product_url: '',
+    description: '',
+    max_spend_per_lead_usd: ''
+  })
+  const [setupIntentSecret, setSetupIntentSecret] = useState('')
+  const [status, setStatus] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    async function initStripe() {
+      if (!stripePublicKey) {
+        setStatus('Set VITE_STRIPE_PUBLISHABLE_KEY to enable Stripe signup.')
+        return
+      }
+
+      try {
+        setLoading(true)
+        const data = await api.createSignupSetupIntent()
+        if (!active) return
+
+        setSetupIntentSecret(data.client_secret || '')
+        if (!data.client_secret) {
+          setStatus('Unable to initialize Stripe setup intent.')
+        }
+      } catch (err) {
+        if (!active) return
+        setStatus(err.message || 'Unable to initialize billing form.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    initStripe()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const elementsOptions = useMemo(
+    () => ({
+      clientSecret: setupIntentSecret,
+      appearance: {
+        theme: 'night'
+      }
+    }),
+    [setupIntentSecret]
+  )
+
+  return (
+    <section className="card content-card">
+      <h2>Business Sign Up</h2>
+      <p className="subtitle">Register your business and connect a card to pay per qualified lead.</p>
+      {status ? <div className="error">{status}</div> : null}
+
+      {loading ? <div className="loading">Preparing Stripe form...</div> : null}
+
+      {stripePromise && setupIntentSecret ? (
+        <Elements stripe={stripePromise} options={elementsOptions}>
+          <SignupPaymentForm
+            formData={formData}
+            setFormData={setFormData}
+            setupIntentSecret={setupIntentSecret}
+            stripeReady={Boolean(stripePromise)}
+            onSignedUp={() => setStatus('Business onboarding submitted successfully.')}
+          />
+        </Elements>
+      ) : null}
+    </section>
+  )
+}
+
+function PortalDashboard() {
   const [ideas, setIdeas] = useState([])
   const [selectedIdea, setSelectedIdea] = useState(null)
-  const [password, setPassword] = useState('')
-  const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
   const [chatInput, setChatInput] = useState('')
   const [chatHistory, setChatHistory] = useState([])
-  const [marketResults, setMarketResults] = useState([])
   const [loading, setLoading] = useState(true)
   const [chatLoading, setChatLoading] = useState(false)
   const [error, setError] = useState('')
@@ -40,11 +304,6 @@ export default function App() {
     let active = true
 
     async function load() {
-      if (!isAuthed) {
-        setLoading(false)
-        return
-      }
-
       try {
         setLoading(true)
         setError('')
@@ -60,29 +319,9 @@ export default function App() {
           setSelectedIdea(detail)
         }
 
-        const broadQuery = 'top-selling digital product opportunities with market gaps'
-        const broadSearch = await api.searchMarket(broadQuery, 8)
-        if (!active) return
-
-        const initialIdeas = broadSearch.ideas || []
-        setMarketResults(initialIdeas)
-        setChatHistory([
-          {
-            role: 'assistant',
-            text:
-              initialIdeas.length > 0
-                ? `Top themes found: ${initialIdeas.map((idea) => idea.title).join(', ')}`
-                : 'No broad opportunities found yet. Try a niche prompt.'
-          }
-        ])
+        setChatHistory([{ role: 'assistant', text: 'Ready. Ask for niches and I will refine lead opportunities.' }])
       } catch (err) {
         if (!active) return
-        if (String(err.message).startsWith('401:')) {
-          api.logout()
-          setIsAuthed(false)
-          setError('Session expired. Sign in again.')
-          return
-        }
         setError(err.message)
       } finally {
         if (active) setLoading(false)
@@ -93,24 +332,7 @@ export default function App() {
     return () => {
       active = false
     }
-  }, [isAuthed])
-
-  async function handleLogin(event) {
-    event.preventDefault()
-    if (!password.trim()) return
-
-    try {
-      setLoading(true)
-      setError('')
-      await api.login(password.trim())
-      setPassword('')
-      setIsAuthed(true)
-    } catch (err) {
-      setError('Invalid password')
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [])
 
   async function selectIdea(ideaId) {
     try {
@@ -118,12 +340,6 @@ export default function App() {
       const detail = await api.getIdeaById(ideaId)
       setSelectedIdea(detail)
     } catch (err) {
-      if (String(err.message).startsWith('401:')) {
-        api.logout()
-        setIsAuthed(false)
-        setError('Session expired. Sign in again.')
-        return
-      }
       setError(err.message)
     }
   }
@@ -141,7 +357,6 @@ export default function App() {
       setError('')
       const result = await api.searchMarket(query, 10)
       const refinedIdeas = result.ideas || []
-      setMarketResults(refinedIdeas)
       setChatHistory((prev) => [
         ...prev,
         {
@@ -153,52 +368,21 @@ export default function App() {
         }
       ])
     } catch (err) {
-      if (String(err.message).startsWith('401:')) {
-        api.logout()
-        setIsAuthed(false)
-        setError('Session expired. Sign in again.')
-        return
-      }
       setError(err.message)
     } finally {
       setChatLoading(false)
     }
   }
 
-  function logout() {
-    api.logout()
-    setIsAuthed(false)
-    setIdeas([])
-    setSelectedIdea(null)
-    setChatHistory([])
-    setMarketResults([])
-  }
-
-  if (!isAuthed) {
-    return (
-      <LoginGate
-        password={password}
-        onPasswordChange={setPassword}
-        onSubmit={handleLogin}
-        loading={loading}
-        error={error}
-      />
-    )
-  }
-
   return (
-    <div className="page">
-      <header className="topbar">
-        <div />
-      </header>
-
+    <>
       {error ? <div className="error">{error}</div> : null}
 
       <main className="dashboard-grid">
         <div className="left-column">
           <section className="graph-panel card">
             <div className="panel-head">
-              <div />
+              <h2>Client Ideas</h2>
               <div className="panel-actions">
                 <span className="pill">{ideas.length} ideas</span>
               </div>
@@ -290,6 +474,70 @@ export default function App() {
           </form>
         </section>
       </main>
+    </>
+  )
+}
+
+export default function App() {
+  const [activePage, setActivePage] = useState('home')
+  const [password, setPassword] = useState('')
+  const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
+  const [authLoading, setAuthLoading] = useState(false)
+  const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    if (isAuthed) {
+      setActivePage('portal')
+    }
+  }, [isAuthed])
+
+  async function handleLogin(event) {
+    event.preventDefault()
+    if (!password.trim()) return
+
+    try {
+      setAuthLoading(true)
+      setAuthError('')
+      await api.login(password.trim())
+      setPassword('')
+      setIsAuthed(true)
+      setActivePage('portal')
+    } catch (err) {
+      setAuthError('Invalid password')
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  return (
+    <div className="page">
+      <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />
+
+      {activePage === 'home' ? <HomePage onNavigate={setActivePage} /> : null}
+      {activePage === 'about' ? <AboutPage /> : null}
+      {activePage === 'signup' ? <SignupPage /> : null}
+      {activePage === 'login' ? (
+        <LoginPage
+          password={password}
+          onPasswordChange={setPassword}
+          onSubmit={handleLogin}
+          loading={authLoading}
+          error={authError}
+        />
+      ) : null}
+      {activePage === 'portal' ? (
+        isAuthed ? (
+          <PortalDashboard />
+        ) : (
+          <LoginPage
+            password={password}
+            onPasswordChange={setPassword}
+            onSubmit={handleLogin}
+            loading={authLoading}
+            error={authError}
+          />
+        )
+      ) : null}
     </div>
   )
 }

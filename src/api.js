@@ -54,6 +54,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ query, max_results: maxResults })
     }),
+  createSignupSetupIntent: () =>
+    request('/api/v1/billing/setup-intent', {
+      method: 'POST',
+      body: JSON.stringify({})
+    }),
+  signupBusiness: (payload) =>
+    request('/api/v1/clients/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
   logout: () => setAuthToken(''),
   getToken: () => getAuthToken()
 }
