@@ -10,7 +10,7 @@ const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
 
 function SiteHeader({ activePage, onNavigate, isAuthed }) {
   return (
-    <header className="site-header card">
+    <header className="site-header">
       <button type="button" className="brand" onClick={() => onNavigate('home')}>
         <img src={logo} alt="Atom 5" className="brand-logo" />
         <span className="brand-marketing">| Marketing</span>
@@ -36,19 +36,26 @@ function SiteHeader({ activePage, onNavigate, isAuthed }) {
 
 function HomePage({ onNavigate }) {
   return (
-    <section className="card landing-card">
-      <h1>Lead Generation & Buyer Intent Portal</h1>
-      <p className="subtitle">
-        We run and optimize ads for your business, identify likely buyers, and deliver form-qualified leads with transparent pricing.
-      </p>
-      <img src={heroImage} alt="Marketing funnel and lead intelligence visual" className="hero-image" />
-      <div className="hero-actions">
-        <button type="button" className="primary-button" onClick={() => onNavigate('signup')}>
-          Start Sign Up
-        </button>
-        <button type="button" className="ghost-button" onClick={() => onNavigate('about')}>
-          Learn More
-        </button>
+    <section className="landing-shell">
+      <div className="card landing-card hero-grid">
+        <div className="hero-copy">
+          <p className="eyebrow">B2B LEAD INTELLIGENCE</p>
+          <h1>Lead Generation & Buyer Intent Portal</h1>
+          <p className="subtitle">
+            We run and optimize ads for your business, identify likely buyers, and deliver form-qualified leads with transparent pricing.
+          </p>
+          <div className="hero-actions">
+            <button type="button" className="primary-button" onClick={() => onNavigate('signup')}>
+              Start Sign Up
+            </button>
+            <button type="button" className="ghost-button" onClick={() => onNavigate('about')}>
+              Learn More
+            </button>
+          </div>
+        </div>
+        <div className="hero-visual-wrap">
+          <img src={heroImage} alt="Marketing funnel and lead intelligence visual" className="hero-image" />
+        </div>
       </div>
     </section>
   )
@@ -56,45 +63,51 @@ function HomePage({ onNavigate }) {
 
 function AboutPage() {
   return (
-    <section className="card content-card">
-      <h2>About Us</h2>
-      <p>
-        We help businesses buy better leads. Our backend creates and manages ad campaigns, scores audience intent signals, and tracks
-        qualified conversion events.
-      </p>
-      <p>
-        When a potential customer submits a lead form, your account is charged a lead cost calculated by campaign performance,
-        competition, and conversion quality.
-      </p>
-      <ul className="about-list">
-        <li>AI-assisted ad creation and targeting</li>
-        <li>Lead quality scoring and buyer-likelihood ranking</li>
-        <li>Transparent lead pricing and reporting</li>
-      </ul>
+    <section className="content-shell">
+      <div className="card content-card">
+        <p className="eyebrow">WHO WE ARE</p>
+        <h2>About Us</h2>
+        <p>
+          We help businesses buy better leads. Our backend creates and manages ad campaigns, scores audience intent signals, and
+          tracks qualified conversion events.
+        </p>
+        <p>
+          When a potential customer submits a lead form, your account is charged a lead cost calculated by campaign performance,
+          competition, and conversion quality.
+        </p>
+        <ul className="about-list">
+          <li>AI-assisted ad creation and targeting</li>
+          <li>Lead quality scoring and buyer-likelihood ranking</li>
+          <li>Transparent lead pricing and reporting</li>
+        </ul>
+      </div>
     </section>
   )
 }
 
 function LoginPage({ password, onPasswordChange, onSubmit, loading, error }) {
   return (
-    <section className="card auth-card">
-      <h2>Portal Login</h2>
-      <p className="chat-caption">Enter workspace password to access client lead dashboards.</p>
-      {error ? <div className="error">{error}</div> : null}
-      <form onSubmit={onSubmit} className="stack-form">
-        <label>
-          Password
-          <input
-            type="password"
-            placeholder="Workspace password"
-            value={password}
-            onChange={(e) => onPasswordChange(e.target.value)}
-          />
-        </label>
-        <button className="primary-button" type="submit" disabled={loading}>
-          {loading ? 'Signing in...' : 'Sign in'}
-        </button>
-      </form>
+    <section className="auth-shell">
+      <div className="card auth-card">
+        <p className="eyebrow">CLIENT ACCESS</p>
+        <h2>Portal Login</h2>
+        <p className="chat-caption">Enter workspace password to access client lead dashboards.</p>
+        {error ? <div className="error">{error}</div> : null}
+        <form onSubmit={onSubmit} className="stack-form">
+          <label>
+            Password
+            <input
+              type="password"
+              placeholder="Workspace password"
+              value={password}
+              onChange={(e) => onPasswordChange(e.target.value)}
+            />
+          </label>
+          <button className="primary-button" type="submit" disabled={loading}>
+            {loading ? 'Signing in...' : 'Sign in'}
+          </button>
+        </form>
+      </div>
     </section>
   )
 }
@@ -269,24 +282,27 @@ function SignupPage() {
   )
 
   return (
-    <section className="card content-card">
-      <h2>Business Sign Up</h2>
-      <p className="subtitle">Register your business and connect a card to pay per qualified lead.</p>
-      {status ? <div className="error">{status}</div> : null}
+    <section className="content-shell">
+      <div className="card content-card">
+        <p className="eyebrow">GET STARTED</p>
+        <h2>Business Sign Up</h2>
+        <p className="subtitle">Register your business and connect a card to pay per qualified lead.</p>
+        {status ? <div className="error">{status}</div> : null}
 
-      {loading ? <div className="loading">Preparing Stripe form...</div> : null}
+        {loading ? <div className="loading">Preparing Stripe form...</div> : null}
 
-      {stripePromise && setupIntentSecret ? (
-        <Elements stripe={stripePromise} options={elementsOptions}>
-          <SignupPaymentForm
-            formData={formData}
-            setFormData={setFormData}
-            setupIntentSecret={setupIntentSecret}
-            stripeReady={Boolean(stripePromise)}
-            onSignedUp={() => setStatus('Business onboarding submitted successfully.')}
-          />
-        </Elements>
-      ) : null}
+        {stripePromise && setupIntentSecret ? (
+          <Elements stripe={stripePromise} options={elementsOptions}>
+            <SignupPaymentForm
+              formData={formData}
+              setFormData={setFormData}
+              setupIntentSecret={setupIntentSecret}
+              stripeReady={Boolean(stripePromise)}
+              onSignedUp={() => setStatus('Business onboarding submitted successfully.')}
+            />
+          </Elements>
+        ) : null}
+      </div>
     </section>
   )
 }
