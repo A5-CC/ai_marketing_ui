@@ -2,97 +2,90 @@ import { useEffect, useMemo, useState } from 'react'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
 import { api } from './api'
-import logo from './assets/logo.png'
 import heroImage from './assets/marketing-hero.svg'
 
 const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
 const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
-const VALID_PAGES = ['home', 'about', 'signup', 'login', 'portal']
+const VALID_PAGES = ['access', 'signup', 'login', 'portal']
 
 function SiteHeader({ activePage, onNavigate, isAuthed }) {
   return (
     <header className="site-header">
-      <button type="button" className="brand" onClick={() => onNavigate('home')}>
-        <img src={logo} alt="Atom 5" className="brand-logo" />
-        <span className="brand-marketing">| Marketing</span>
-      </button>
-
+      <div className="header-copy">
+        <p className="eyebrow">DIGITAL PRODUCTS</p>
+        <h1>Lead Intelligence Portal</h1>
+      </div>
+      <span className="badge">{isAuthed ? 'PORTAL ACCESS' : 'CLIENT ACCESS'}</span>
       <nav className="site-nav">
-        <button type="button" className={activePage === 'home' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('home')}>
-          Home
-        </button>
-        <button type="button" className={activePage === 'about' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('about')}>
-          About Us
-        </button>
         <button type="button" className={activePage === 'signup' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('signup')}>
           Sign Up
         </button>
-        <button type="button" className={activePage === 'login' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
-          {isAuthed ? 'Portal' : 'Internal Login'}
+        <button type="button" className={activePage === 'login' || activePage === 'portal' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
+          {isAuthed ? 'Portal' : 'Portal Login'}
         </button>
       </nav>
     </header>
   )
 }
 
-function HomePage({ onNavigate }) {
+function AccessPage({ onNavigate, isAuthed }) {
   return (
-    <section className="landing-shell">
-      <div className="landing-card hero-grid">
-        <div className="hero-copy">
+    <section className="access-layout">
+      <div className="access-intro card">
+        <div className="section-heading">
           <p className="eyebrow">B2B LEAD INTELLIGENCE</p>
-          <h1>Lead Generation & Buyer Intent Portal</h1>
-          <p className="subtitle">
-            We run and optimize ads for your business, identify likely buyers, and deliver form-qualified leads with transparent pricing.
-          </p>
-          <div className="hero-actions">
-            <button type="button" className="primary-button" onClick={() => onNavigate('signup')}>
-              Start Sign Up
-            </button>
-            <button type="button" className="ghost-button" onClick={() => onNavigate('about')}>
-              Learn More
-            </button>
+          <span className="badge">WELCOME</span>
+        </div>
+        <h2>Turn buyer intent into qualified leads.</h2>
+        <p>Choose an option to create a business account or sign in to the internal portal.</p>
+        <img src={heroImage} alt="Lead intelligence workflow illustration" className="hero-image" />
+      </div>
+
+      <div className="access-options">
+        <section className="card access-card">
+          <div className="section-heading">
+            <p className="eyebrow">NEW BUSINESS</p>
+            <span className="access-index">01</span>
           </div>
-        </div>
-        <div className="hero-visual-wrap">
-          <img src={heroImage} alt="Marketing funnel and lead intelligence visual" className="hero-image" />
-        </div>
+          <h2>Sign Up</h2>
+          <p>Register your business, share your offer, and set your spend preference.</p>
+          <button type="button" className="primary-button" onClick={() => onNavigate('signup')}>
+            Create an Account
+          </button>
+        </section>
+
+        <section className="card access-card">
+          <div className="section-heading">
+            <p className="eyebrow">RETURNING USER</p>
+            <span className="access-index">02</span>
+          </div>
+          <h2>Portal Login</h2>
+          <p>Sign in with your workspace password to access internal lead dashboards.</p>
+          <button type="button" className="secondary-button" onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
+            {isAuthed ? 'Open Portal' : 'Continue to Login'}
+          </button>
+        </section>
       </div>
     </section>
   )
 }
 
-function AboutPage() {
+function LoginPage({ password, onPasswordChange, onSubmit, loading, error, onBack }) {
   return (
-    <section className="content-shell">
-      <div className="content-card">
-        <p className="eyebrow">WHO WE ARE</p>
-        <h2>About Us</h2>
-        <p>
-          We help businesses buy better leads. Our backend creates and manages ad campaigns, scores audience intent signals, and
-          tracks qualified conversion events.
-        </p>
-        <p>
-          When a potential customer submits a lead form, your account is charged a lead cost calculated by campaign performance,
-          competition, and conversion quality.
-        </p>
-        <ul className="about-list">
-          <li>AI-assisted ad creation and targeting</li>
-          <li>Lead quality scoring and buyer-likelihood ranking</li>
-          <li>Transparent lead pricing and reporting</li>
-        </ul>
+    <section className="auth-shell access-layout">
+      <div className="access-intro card">
+        <p className="eyebrow">SECURE WORKSPACE</p>
+        <h2>Portal Login</h2>
+        <p>Enter your workspace password to continue to the lead intelligence dashboard.</p>
+        <span className="badge">PRIVATE ACCESS</span>
       </div>
-    </section>
-  )
-}
-
-function LoginPage({ password, onPasswordChange, onSubmit, loading, error }) {
-  return (
-    <section className="auth-shell">
-      <div className="auth-card">
-        <p className="eyebrow">CLIENT ACCESS</p>
-        <h2>Internal Employee Login</h2>
-        <p className="chat-caption">Enter workspace password to access internal lead dashboards.</p>
+      <div className="auth-card card">
+        <div className="section-heading">
+          <p className="eyebrow">RETURNING USER</p>
+          <span className="access-index">02</span>
+        </div>
+        <h2>Sign in</h2>
+        <p className="chat-caption">Use your existing portal password.</p>
         {error ? <div className="error">{error}</div> : null}
         <form onSubmit={onSubmit} className="stack-form">
           <label>
@@ -108,6 +101,7 @@ function LoginPage({ password, onPasswordChange, onSubmit, loading, error }) {
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
+        <button type="button" className="text-button" onClick={onBack}>Back to access options</button>
       </div>
     </section>
   )
@@ -276,7 +270,13 @@ function SignupPage() {
     () => ({
       clientSecret: setupIntentSecret,
       appearance: {
-        theme: 'night'
+        theme: 'night',
+        variables: {
+          colorPrimary: '#c4cbd3',
+          colorBackground: '#0f1318',
+          colorText: '#edf1f4',
+          colorDanger: '#d3d7dc'
+        }
       }
     }),
     [setupIntentSecret]
@@ -498,7 +498,7 @@ function PortalDashboard() {
 export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const hashPage = window.location.hash.replace('#', '')
-    return VALID_PAGES.includes(hashPage) ? hashPage : 'home'
+    return VALID_PAGES.includes(hashPage) ? hashPage : 'access'
   })
   const [password, setPassword] = useState('')
   const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
@@ -552,8 +552,7 @@ export default function App() {
     <div className="page">
       <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />
 
-      {activePage === 'home' ? <HomePage onNavigate={setActivePage} /> : null}
-      {activePage === 'about' ? <AboutPage /> : null}
+      {activePage === 'access' ? <AccessPage onNavigate={setActivePage} isAuthed={isAuthed} /> : null}
       {activePage === 'signup' ? <SignupPage /> : null}
       {activePage === 'login' ? (
         <LoginPage
@@ -562,6 +561,7 @@ export default function App() {
           onSubmit={handleLogin}
           loading={authLoading}
           error={authError}
+          onBack={() => setActivePage('access')}
         />
       ) : null}
       {activePage === 'portal' ? (
@@ -574,6 +574,7 @@ export default function App() {
             onSubmit={handleLogin}
             loading={authLoading}
             error={authError}
+            onBack={() => setActivePage('access')}
           />
         )
       ) : null}
