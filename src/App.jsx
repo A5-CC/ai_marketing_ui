@@ -37,7 +37,7 @@ function SiteHeader({ activePage, onNavigate, isAuthed }) {
 function HomePage({ onNavigate }) {
   return (
     <section className="landing-shell">
-      <div className="card landing-card hero-grid">
+      <div className="landing-card hero-grid">
         <div className="hero-copy">
           <p className="eyebrow">B2B LEAD INTELLIGENCE</p>
           <h1>Lead Generation & Buyer Intent Portal</h1>
@@ -64,7 +64,7 @@ function HomePage({ onNavigate }) {
 function AboutPage() {
   return (
     <section className="content-shell">
-      <div className="card content-card">
+      <div className="content-card">
         <p className="eyebrow">WHO WE ARE</p>
         <h2>About Us</h2>
         <p>
@@ -88,7 +88,7 @@ function AboutPage() {
 function LoginPage({ password, onPasswordChange, onSubmit, loading, error }) {
   return (
     <section className="auth-shell">
-      <div className="card auth-card">
+      <div className="auth-card">
         <p className="eyebrow">CLIENT ACCESS</p>
         <h2>Portal Login</h2>
         <p className="chat-caption">Enter workspace password to access client lead dashboards.</p>
@@ -283,7 +283,7 @@ function SignupPage() {
 
   return (
     <section className="content-shell">
-      <div className="card content-card">
+      <div className="content-card">
         <p className="eyebrow">GET STARTED</p>
         <h2>Business Sign Up</h2>
         <p className="subtitle">Register your business and connect a card to pay per qualified lead.</p>
