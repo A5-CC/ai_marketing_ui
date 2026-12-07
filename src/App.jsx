@@ -7,6 +7,7 @@ import heroImage from './assets/marketing-hero.svg'
 
 const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
 const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
+const VALID_PAGES = ['home', 'about', 'signup', 'login', 'portal']
 
 function SiteHeader({ activePage, onNavigate, isAuthed }) {
   return (
@@ -27,7 +28,7 @@ function SiteHeader({ activePage, onNavigate, isAuthed }) {
           Sign Up
         </button>
         <button type="button" className={activePage === 'login' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
-          {isAuthed ? 'Portal' : 'Portal Login'}
+          {isAuthed ? 'Portal' : 'Internal Login'}
         </button>
       </nav>
     </header>
@@ -90,8 +91,8 @@ function LoginPage({ password, onPasswordChange, onSubmit, loading, error }) {
     <section className="auth-shell">
       <div className="auth-card">
         <p className="eyebrow">CLIENT ACCESS</p>
-        <h2>Portal Login</h2>
-        <p className="chat-caption">Enter workspace password to access client lead dashboards.</p>
+        <h2>Internal Employee Login</h2>
+        <p className="chat-caption">Enter workspace password to access internal lead dashboards.</p>
         {error ? <div className="error">{error}</div> : null}
         <form onSubmit={onSubmit} className="stack-form">
           <label>
@@ -495,17 +496,39 @@ function PortalDashboard() {
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState('home')
+  const [activePage, setActivePage] = useState(() => {
+    const hashPage = window.location.hash.replace('#', '')
+    return VALID_PAGES.includes(hashPage) ? hashPage : 'home'
+  })
   const [password, setPassword] = useState('')
   const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
   const [authLoading, setAuthLoading] = useState(false)
   const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    if (isAuthed) {
+    if (isAuthed && activePage === 'login') {
       setActivePage('portal')
     }
-  }, [isAuthed])
+  }, [isAuthed, activePage])
+
+  useEffect(() => {
+    const currentHash = window.location.hash.replace('#', '')
+    if (currentHash !== activePage) {
+      window.history.replaceState(null, '', `#${activePage}`)
+    }
+  }, [activePage])
+
+  useEffect(() => {
+    function onHashChange() {
+      const hashPage = window.location.hash.replace('#', '')
+      if (VALID_PAGES.includes(hashPage)) {
+        setActivePage(hashPage)
+      }
+    }
+
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   async function handleLogin(event) {
     event.preventDefault()
