@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
 import { api } from './api'
-import heroImage from './assets/marketing-hero.svg'
 
 const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
 const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
 const VALID_PAGES = ['access', 'signup', 'login', 'portal']
+const REMAS_LOGO_URL = 'https://a5-rd.github.io/remas_ui/logo.png'
 
 function SiteHeader({ activePage, onNavigate, isAuthed }) {
   return (
@@ -30,41 +30,15 @@ function SiteHeader({ activePage, onNavigate, isAuthed }) {
 
 function AccessPage({ onNavigate, isAuthed }) {
   return (
-    <section className="access-layout">
-      <div className="access-intro card">
-        <div className="section-heading">
-          <p className="eyebrow">B2B LEAD INTELLIGENCE</p>
-          <span className="badge">WELCOME</span>
-        </div>
-        <h2>Turn buyer intent into qualified leads.</h2>
-        <p>Choose an option to create a business account or sign in to the internal portal.</p>
-        <img src={heroImage} alt="Lead intelligence workflow illustration" className="hero-image" />
-      </div>
-
-      <div className="access-options">
-        <section className="card access-card">
-          <div className="section-heading">
-            <p className="eyebrow">NEW BUSINESS</p>
-            <span className="access-index">01</span>
-          </div>
-          <h2>Sign Up</h2>
-          <p>Register your business, share your offer, and set your spend preference.</p>
-          <button type="button" className="primary-button" onClick={() => onNavigate('signup')}>
-            Create an Account
-          </button>
-        </section>
-
-        <section className="card access-card">
-          <div className="section-heading">
-            <p className="eyebrow">RETURNING USER</p>
-            <span className="access-index">02</span>
-          </div>
-          <h2>Portal Login</h2>
-          <p>Sign in with your workspace password to access internal lead dashboards.</p>
-          <button type="button" className="secondary-button" onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
-            {isAuthed ? 'Open Portal' : 'Continue to Login'}
-          </button>
-        </section>
+    <section className="remas-login-screen">
+      <div className="remas-login-card entry-card">
+        <h2>Portal Login/Sign Up</h2>
+        <button className="primary-button" type="button" onClick={() => onNavigate('signup')}>
+          Sign Up
+        </button>
+        <button className="primary-button" type="button" onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
+          Portal Login
+        </button>
       </div>
     </section>
   )
@@ -72,38 +46,39 @@ function AccessPage({ onNavigate, isAuthed }) {
 
 function LoginPage({ password, onPasswordChange, onSubmit, loading, error, onBack }) {
   return (
-    <section className="auth-shell access-layout">
-      <div className="access-intro card">
-        <p className="eyebrow">SECURE WORKSPACE</p>
+    <section className="remas-login-screen">
+      <div className="remas-login-card">
         <h2>Portal Login</h2>
-        <p>Enter your workspace password to continue to the lead intelligence dashboard.</p>
-        <span className="badge">PRIVATE ACCESS</span>
-      </div>
-      <div className="auth-card card">
-        <div className="section-heading">
-          <p className="eyebrow">RETURNING USER</p>
-          <span className="access-index">02</span>
-        </div>
-        <h2>Sign in</h2>
-        <p className="chat-caption">Use your existing portal password.</p>
         {error ? <div className="error">{error}</div> : null}
         <form onSubmit={onSubmit} className="stack-form">
-          <label>
-            Password
-            <input
-              type="password"
-              placeholder="Workspace password"
-              value={password}
-              onChange={(e) => onPasswordChange(e.target.value)}
-            />
-          </label>
+          <input
+            className="remas-password-input"
+            aria-label="Workspace password"
+            type="password"
+            placeholder="Enter Password"
+            value={password}
+            onChange={(e) => onPasswordChange(e.target.value)}
+            autoComplete="current-password"
+          />
           <button className="primary-button" type="submit" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign in'}
+            {loading ? 'Signing in...' : 'Login'}
           </button>
         </form>
-        <button type="button" className="text-button" onClick={onBack}>Back to access options</button>
+        <button type="button" className="text-button" onClick={onBack}>Back to Login</button>
       </div>
     </section>
+  )
+}
+
+function IntroSplash() {
+  return (
+    <div className="remas-intro" role="status" aria-label="Signing in">
+      <img
+        className="remas-intro-logo"
+        src={REMAS_LOGO_URL}
+        alt="REMAS"
+      />
+    </div>
   )
 }
 
@@ -504,12 +479,8 @@ export default function App() {
   const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
   const [authLoading, setAuthLoading] = useState(false)
   const [authError, setAuthError] = useState('')
-
-  useEffect(() => {
-    if (isAuthed && activePage === 'login') {
-      setActivePage('portal')
-    }
-  }, [isAuthed, activePage])
+  const [introPlaying, setIntroPlaying] = useState(false)
+  const isLoginScreen = activePage === 'access' || activePage === 'login' || (activePage === 'portal' && !isAuthed)
 
   useEffect(() => {
     const currentHash = window.location.hash.replace('#', '')
@@ -540,7 +511,11 @@ export default function App() {
       await api.login(password.trim())
       setPassword('')
       setIsAuthed(true)
-      setActivePage('portal')
+      setIntroPlaying(true)
+      window.setTimeout(() => {
+        setIntroPlaying(false)
+        setActivePage('portal')
+      }, 7000)
     } catch (err) {
       setAuthError('Invalid password')
     } finally {
@@ -549,11 +524,10 @@ export default function App() {
   }
 
   return (
-    <div className="page">
-      <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />
+    <div className={isLoginScreen ? 'page page-login' : 'page'}>
+      {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
 
       {activePage === 'access' ? <AccessPage onNavigate={setActivePage} isAuthed={isAuthed} /> : null}
-      {activePage === 'signup' ? <SignupPage /> : null}
       {activePage === 'login' ? (
         <LoginPage
           password={password}
@@ -578,6 +552,7 @@ export default function App() {
           />
         )
       ) : null}
+      {introPlaying && <IntroSplash />}
     </div>
   )
 }

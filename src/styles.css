@@ -13,11 +13,12 @@
 
 * {
   box-sizing: border-box;
+  font-family: 'Roboto', sans-serif;
 }
 
 body {
   margin: 0;
-  font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font: 15px/1.5 'Roboto', sans-serif;
   background:
     radial-gradient(ellipse at 15% -10%, #202020 0, transparent 42%),
     radial-gradient(ellipse at 85% -20%, #242424 0, transparent 40%),
@@ -31,9 +32,132 @@ body {
   padding: 104px 24px 28px;
 }
 
+.page-login {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #fff;
+}
+
 .site-header,
-.page > :not(.site-header) {
+.page > :not(.site-header):not(.remas-intro) {
   filter: grayscale(1);
+}
+
+.remas-login-screen {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.remas-login-card {
+  width: min(320px, 100%);
+  padding: 30px;
+  border-radius: 10px;
+  background: #ccc;
+  color: #080808;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+.remas-login-card h2 {
+  margin: 0 0 20px;
+  color: #000;
+  font-size: 1.5rem;
+  font-weight: 100;
+}
+
+.remas-login-card .stack-form {
+  width: 100%;
+  margin-top: 0;
+  gap: 0;
+}
+
+.remas-login-card input {
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #bbb;
+  border-radius: 5px;
+  background: #fff;
+  color: #111;
+  font-size: 14px;
+}
+
+.remas-login-card .primary-button {
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 5px;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 100;
+}
+
+.entry-card .primary-button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border: 0;
+  border-radius: 5px;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 100;
+  cursor: pointer;
+}
+
+.remas-login-card .primary-button:hover {
+  background: #444;
+}
+
+.remas-login-card .text-button {
+  margin-top: 15px;
+  color: #111;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.remas-login-card .error {
+  margin: -6px 0 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: red;
+  font-size: 12px;
+}
+
+.entry-card .primary-button + .primary-button {
+  margin-top: 10px;
+}
+
+.remas-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: #fff;
+}
+
+.page > .remas-intro {
+  filter: none;
+}
+
+.remas-intro-logo {
+  width: 50px;
+  height: auto;
+  opacity: 0;
+  animation: remas-logo-fade 7s ease-in-out forwards;
+}
+
+@keyframes remas-logo-fade {
+  0%, 7.14% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .site-header {
@@ -343,6 +467,17 @@ body {
   border-radius: 10px;
   padding: 10px;
   font: inherit;
+}
+
+.remas-login-card .stack-form input.remas-password-input,
+.remas-login-card .stack-form input.remas-password-input:focus {
+  background: #fff;
+  color: #111;
+  border: 1px solid #bbb;
+  border-radius: 5px;
+  font-size: 14px;
+  outline: none;
+  box-shadow: none;
 }
 
 .stack-form textarea {
@@ -674,6 +809,10 @@ body {
 
   .page {
     padding: 126px 16px 22px;
+  }
+
+  .page.page-login {
+    padding: 24px;
   }
 
   .access-layout {
