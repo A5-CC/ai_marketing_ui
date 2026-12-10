@@ -42,6 +42,116 @@ body {
   background: #fff;
 }
 
+.page-signup {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  padding: 20px 24px 48px;
+}
+
+.signup-topbar {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.signup-back-button {
+  border: 1px solid #555;
+  border-radius: 5px;
+  padding: 10px 14px;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 100;
+  cursor: pointer;
+}
+
+.signup-back-button:hover,
+.signup-submit-button:hover {
+  background: #444;
+}
+
+.signup-form-shell {
+  width: min(760px, 100%);
+  margin: 32px auto 0;
+}
+
+.signup-form-card {
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid #343434;
+  border-radius: 12px;
+  background: #151515;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.signup-form-card h1 {
+  margin: 0 0 28px;
+  color: var(--text);
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+}
+
+.signup-form {
+  display: grid;
+  gap: 20px;
+}
+
+.signup-form label {
+  display: grid;
+  gap: 8px;
+  color: #e4e4e4;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.signup-form input,
+.signup-form textarea {
+  width: 100%;
+  border: 1px solid #666;
+  border-radius: 5px;
+  padding: 12px;
+  background: #fff;
+  color: #111;
+  font: 400 14px 'Roboto', sans-serif;
+}
+
+.signup-form textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.signup-form input:focus,
+.signup-form textarea:focus {
+  outline: 2px solid #aaa;
+  outline-offset: 1px;
+}
+
+.signup-submit-button {
+  justify-self: end;
+  min-width: 140px;
+  border: 0;
+  border-radius: 5px;
+  padding: 11px 18px;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 100;
+  cursor: pointer;
+}
+
+.signup-submit-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.signup-status {
+  margin: 0;
+  color: #ddd;
+  font-size: 14px;
+}
+
 .site-header,
 .page > :not(.site-header):not(.remas-intro) {
   filter: grayscale(1);
@@ -54,7 +164,8 @@ body {
 }
 
 .remas-login-card {
-  width: min(320px, 100%);
+  width: 320px;
+  max-width: calc(100vw - 32px);
   padding: 30px;
   border-radius: 10px;
   background: #ccc;
@@ -119,6 +230,50 @@ body {
   color: #111;
   font-size: 12px;
   text-decoration: underline;
+}
+
+.reset-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.remas-login-card.reset-dialog {
+  position: relative;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 36px 20px 20px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.reset-dialog-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #000;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reset-dialog-close:hover {
+  background: transparent;
+  color: #444;
+}
+
+.reset-dialog-message {
+  margin: 10px 0 0;
+  color: #111;
+  font-size: 14px;
 }
 
 .remas-login-card .error {

@@ -1,10 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
-import { loadStripe } from '@stripe/stripe-js'
+import { useEffect, useState } from 'react'
 import { api } from './api'
 
-const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
-const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
 const VALID_PAGES = ['access', 'signup', 'login', 'portal']
 const REMAS_LOGO_URL = 'https://a5-rd.github.io/remas_ui/logo.png'
 
@@ -21,7 +17,7 @@ function SiteHeader({ activePage, onNavigate, isAuthed }) {
           Sign Up
         </button>
         <button type="button" className={activePage === 'login' || activePage === 'portal' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
-          {isAuthed ? 'Portal' : 'Portal Login'}
+          {isAuthed ? 'Portal' : 'Login'}
         </button>
       </nav>
     </header>
@@ -32,40 +28,211 @@ function AccessPage({ onNavigate, isAuthed }) {
   return (
     <section className="remas-login-screen">
       <div className="remas-login-card entry-card">
-        <h2>Portal Login/Sign Up</h2>
+        <h2>Login/Sign Up</h2>
         <button className="primary-button" type="button" onClick={() => onNavigate('signup')}>
           Sign Up
         </button>
         <button className="primary-button" type="button" onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
-          Portal Login
+          Login
         </button>
       </div>
     </section>
   )
 }
 
-function LoginPage({ password, onPasswordChange, onSubmit, loading, error, onBack }) {
+function LoginPage({ onSuccess, onBack }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [resetCode, setResetCode] = useState('')
+  const [resetMode, setResetMode] = useState('login')
+  const [challengeSession, setChallengeSession] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [resetOpen, setResetOpen] = useState(false)
+
+  async function submit(event) {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+
+    try {
+      setLoading(true)
+      if (resetMode === 'login') {
+        const result = await api.login(email, password)
+        if (result.challengeName === 'NEW_PASSWORD_REQUIRED') {
+          setChallengeSession(result.session)
+          setResetMode('new-password')
+          setMessage('Choose a new password to finish signing in.')
+          return
+        }
+        setPassword('')
+        onSuccess()
+      } else if (resetMode === 'new-password') {
+        await api.completeNewPassword(email, newPassword, challengeSession)
+        setPassword('')
+        setNewPassword('')
+        onSuccess()
+      } else if (resetMode === 'forgot') {
+        await api.forgotPassword(email)
+        setResetMode('reset')
+        setMessage('If the account exists, a verification code has been sent to its recovery email.')
+      } else {
+        await api.confirmPasswordReset(email, resetCode, newPassword)
+        setResetMode('login')
+        setResetOpen(false)
+        setPassword('')
+        setNewPassword('')
+        setResetCode('')
+        setMessage('Password updated. Sign in with your new password.')
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to complete that request. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const title = resetMode === 'new-password' ? 'Choose a New Password' : 'Login'
+
+  function openPasswordReset() {
+    setError('')
+    setMessage('')
+    setResetMode('forgot')
+    setResetCode('')
+    setNewPassword('')
+    setResetOpen(true)
+  }
+
+  function closePasswordReset() {
+    setError('')
+    setMessage('')
+    setResetMode('login')
+    setResetOpen(false)
+  }
+
+  useEffect(() => {
+    if (!resetOpen) return undefined
+
+    function onKeyDown(event) {
+      if (event.key === 'Escape') closePasswordReset()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [resetOpen])
+
   return (
     <section className="remas-login-screen">
       <div className="remas-login-card">
-        <h2>Portal Login</h2>
-        {error ? <div className="error">{error}</div> : null}
-        <form onSubmit={onSubmit} className="stack-form">
-          <input
-            className="remas-password-input"
-            aria-label="Workspace password"
-            type="password"
-            placeholder="Enter Password"
-            value={password}
-            onChange={(e) => onPasswordChange(e.target.value)}
-            autoComplete="current-password"
-          />
+        <h2>{title}</h2>
+        {error && !resetOpen ? <div className="error">{error}</div> : null}
+        {message && !resetOpen ? <p className="signup-status" role="status">{message}</p> : null}
+        <form onSubmit={submit} className="stack-form">
+          {resetMode !== 'new-password' ? (
+            <input
+              className="remas-password-input"
+              aria-label="Email address username"
+              type="email"
+              placeholder="Enter Email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="username"
+              required
+            />
+          ) : null}
+          {resetMode === 'login' ? (
+            <input
+              className="remas-password-input"
+              aria-label="Password"
+              type="password"
+              placeholder="Enter Password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          ) : null}
+          {resetMode === 'new-password' ? (
+            <>
+              <input
+                className="remas-password-input"
+                aria-label="New password"
+                type="password"
+                placeholder="New password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                autoComplete="new-password"
+                minLength={12}
+                required
+              />
+              <p className="signup-status">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+            </>
+          ) : null}
           <button className="primary-button" type="submit" disabled={loading}>
-            {loading ? 'Signing in...' : 'Login'}
+            {loading ? 'Please wait…' : resetMode === 'login' ? 'Login' : resetMode === 'forgot' ? 'Send Reset Code' : resetMode === 'reset' ? 'Update Password' : 'Set Password'}
           </button>
         </form>
+        {api.usesCognito && resetMode === 'login' ? (
+          <button id="forgot-password" type="button" className="text-button" onClick={openPasswordReset}>
+            Forgot Password?
+          </button>
+        ) : null}
         <button type="button" className="text-button" onClick={onBack}>Back to Login</button>
       </div>
+
+      {resetOpen ? (
+        <div className="reset-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closePasswordReset() }}>
+          <section className="remas-login-card reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title">
+            <button type="button" className="reset-dialog-close" aria-label="Close reset password dialog" onClick={closePasswordReset}>×</button>
+            <h2 id="reset-dialog-title">{resetMode === 'forgot' ? 'Reset Password' : 'Enter Reset Code'}</h2>
+            {error ? <div className="error">{error}</div> : null}
+            {message ? <p className="reset-dialog-message" role="status">{message}</p> : null}
+            <form onSubmit={submit} className="stack-form">
+              {resetMode === 'forgot' ? (
+                <input
+                  className="remas-password-input"
+                  aria-label="Email address for password reset"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  required
+                />
+              ) : (
+                <>
+                  <input
+                    className="remas-password-input"
+                    aria-label="Verification code"
+                    placeholder="Enter verification code"
+                    value={resetCode}
+                    onChange={(event) => setResetCode(event.target.value)}
+                    autoComplete="one-time-code"
+                    required
+                  />
+                  <input
+                    className="remas-password-input"
+                    aria-label="New password"
+                    type="password"
+                    placeholder="Enter new password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    minLength={12}
+                    required
+                  />
+                  <p className="reset-dialog-message">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+                </>
+              )}
+              <button className="primary-button" type="submit" disabled={loading}>
+                {loading ? 'Please wait…' : resetMode === 'forgot' ? 'Submit' : 'Update Password'}
+              </button>
+            </form>
+          </section>
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -82,204 +249,105 @@ function IntroSplash() {
   )
 }
 
-function SignupPaymentForm({ formData, setFormData, setupIntentSecret, stripeReady, onSignedUp }) {
-  const stripe = useStripe()
-  const elements = useElements()
-  const [processing, setProcessing] = useState(false)
-  const [feedback, setFeedback] = useState('')
+function SignupPage({ onBack }) {
+  const [formData, setFormData] = useState({
+    business_name: '',
+    email: '',
+    website_url: '',
+    product_url: '',
+    description: ''
+  })
+  const [status, setStatus] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   async function submit(event) {
     event.preventDefault()
-
-    if (!formData.business_name.trim() || !formData.product_url.trim() || !formData.description.trim()) {
-      setFeedback('Please complete all business details fields.')
-      return
-    }
-
-    const spendCap = Number(formData.max_spend_per_lead_usd)
-    if (!Number.isFinite(spendCap) || spendCap <= 0) {
-      setFeedback('Please enter a valid spend cap per lead in USD.')
-      return
-    }
-
-    if (!stripe || !elements) {
-      setFeedback('Stripe is still loading. Please wait a moment.')
-      return
-    }
+    setStatus('')
 
     try {
-      setProcessing(true)
-      setFeedback('')
-
-      const { error: stripeError, setupIntent } = await stripe.confirmSetup({
-        elements,
-        redirect: 'if_required'
-      })
-
-      if (stripeError) {
-        setFeedback(stripeError.message || 'Unable to save payment method.')
-        return
-      }
-
-      await api.signupBusiness({
-        business_name: formData.business_name,
-        product_url: formData.product_url,
-        description: formData.description,
-        max_spend_per_lead_usd: spendCap,
-        payment_method_id: setupIntent?.payment_method,
-        setup_intent_id: setupIntent?.id
-      })
-
-      setFormData({ business_name: '', product_url: '', description: '', max_spend_per_lead_usd: '' })
-      setFeedback('Signup successful. Your account is pending activation.')
-      onSignedUp()
-    } catch (err) {
-      setFeedback(err.message || 'Signup failed. Please try again.')
+      setSubmitting(true)
+      await api.signupBusiness(formData)
+      setStatus('Thanks — your information has been submitted.')
+      setFormData({ business_name: '', email: '', website_url: '', product_url: '', description: '' })
+    } catch (error) {
+      setStatus(error.message || 'Unable to submit right now. Please try again.')
     } finally {
-      setProcessing(false)
+      setSubmitting(false)
     }
   }
 
   return (
-    <form className="stack-form" onSubmit={submit}>
-      <label>
-        Business Name
-        <input
-          value={formData.business_name}
-          onChange={(e) => setFormData((prev) => ({ ...prev, business_name: e.target.value }))}
-          placeholder="Acme Roofing LLC"
-        />
-      </label>
-
-      <label>
-        Product / Service Link
-        <input
-          value={formData.product_url}
-          onChange={(e) => setFormData((prev) => ({ ...prev, product_url: e.target.value }))}
-          placeholder="https://yourbusiness.com/offer"
-        />
-      </label>
-
-      <label>
-        Product / Service Description
-        <textarea
-          value={formData.description}
-          onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-          placeholder="Describe what you sell, target customer, and goals."
-          rows={4}
-        />
-      </label>
-
-      <label>
-        Max Spend Per Lead (USD)
-        <input
-          type="number"
-          min="1"
-          step="0.01"
-          value={formData.max_spend_per_lead_usd}
-          onChange={(e) => setFormData((prev) => ({ ...prev, max_spend_per_lead_usd: e.target.value }))}
-          placeholder="50"
-        />
-      </label>
-
-      <label>
-        Card Details (Stripe)
-        <div className="stripe-shell">
-          <PaymentElement />
-        </div>
-      </label>
-
-      {feedback ? <div className="inline-feedback">{feedback}</div> : null}
-
-      <button className="primary-button" type="submit" disabled={processing || !stripeReady || !setupIntentSecret}>
-        {processing ? 'Submitting...' : 'Create Business Account'}
-      </button>
-    </form>
-  )
-}
-
-function SignupPage() {
-  const [formData, setFormData] = useState({
-    business_name: '',
-    product_url: '',
-    description: '',
-    max_spend_per_lead_usd: ''
-  })
-  const [setupIntentSecret, setSetupIntentSecret] = useState('')
-  const [status, setStatus] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  useEffect(() => {
-    let active = true
-
-    async function initStripe() {
-      if (!stripePublicKey) {
-        setStatus('Set VITE_STRIPE_PUBLISHABLE_KEY to enable Stripe signup.')
-        return
-      }
-
-      try {
-        setLoading(true)
-        const data = await api.createSignupSetupIntent()
-        if (!active) return
-
-        setSetupIntentSecret(data.client_secret || '')
-        if (!data.client_secret) {
-          setStatus('Unable to initialize Stripe setup intent.')
-        }
-      } catch (err) {
-        if (!active) return
-        setStatus(err.message || 'Unable to initialize billing form.')
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-
-    initStripe()
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const elementsOptions = useMemo(
-    () => ({
-      clientSecret: setupIntentSecret,
-      appearance: {
-        theme: 'night',
-        variables: {
-          colorPrimary: '#c4cbd3',
-          colorBackground: '#0f1318',
-          colorText: '#edf1f4',
-          colorDanger: '#d3d7dc'
-        }
-      }
-    }),
-    [setupIntentSecret]
-  )
-
-  return (
-    <section className="content-shell">
-      <div className="content-card">
-        <p className="eyebrow">GET STARTED</p>
-        <h2>Business Sign Up</h2>
-        <p className="subtitle">Register your business and connect a card to pay per qualified lead.</p>
-        {status ? <div className="error">{status}</div> : null}
-
-        {loading ? <div className="loading">Preparing Stripe form...</div> : null}
-
-        {stripePromise && setupIntentSecret ? (
-          <Elements stripe={stripePromise} options={elementsOptions}>
-            <SignupPaymentForm
-              formData={formData}
-              setFormData={setFormData}
-              setupIntentSecret={setupIntentSecret}
-              stripeReady={Boolean(stripePromise)}
-              onSignedUp={() => setStatus('Business onboarding submitted successfully.')}
-            />
-          </Elements>
-        ) : null}
+    <main className="signup-page">
+      <div className="signup-topbar">
+        <button type="button" className="signup-back-button" onClick={onBack}>
+          Back to Login
+        </button>
       </div>
-    </section>
+      <section className="signup-form-shell">
+        <div className="signup-form-card">
+          <p className="eyebrow">SIGN UP</p>
+          <h1>Tell us about your business</h1>
+          <form className="signup-form" onSubmit={submit}>
+            <label>
+              Business name
+              <input
+                required
+                autoComplete="organization"
+                value={formData.business_name}
+                onChange={(event) => setFormData((current) => ({ ...current, business_name: event.target.value }))}
+                placeholder="Your business name"
+              />
+            </label>
+            <label>
+              Email address
+              <input
+                required
+                type="email"
+                autoComplete="email"
+                value={formData.email}
+                onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
+                placeholder="you@yourbusiness.com"
+              />
+            </label>
+            <label>
+              Business website
+              <input
+                required
+                type="url"
+                autoComplete="url"
+                value={formData.website_url}
+                onChange={(event) => setFormData((current) => ({ ...current, website_url: event.target.value }))}
+                placeholder="https://yourbusiness.com"
+              />
+            </label>
+            <label>
+              Product or service link to advertise
+              <input
+                required
+                type="url"
+                value={formData.product_url}
+                onChange={(event) => setFormData((current) => ({ ...current, product_url: event.target.value }))}
+                placeholder="https://yourbusiness.com/product"
+              />
+            </label>
+            <label>
+              Product or service description
+              <textarea
+                required
+                rows={5}
+                value={formData.description}
+                onChange={(event) => setFormData((current) => ({ ...current, description: event.target.value }))}
+                placeholder="Describe what you offer and who it is for."
+              />
+            </label>
+            {status && <p className="signup-status" role="status">{status}</p>}
+            <button className="signup-submit-button" type="submit" disabled={submitting}>
+              {submitting ? 'Submitting…' : 'Submit'}
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
   )
 }
 
@@ -475,10 +543,7 @@ export default function App() {
     const hashPage = window.location.hash.replace('#', '')
     return VALID_PAGES.includes(hashPage) ? hashPage : 'access'
   })
-  const [password, setPassword] = useState('')
   const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
-  const [authLoading, setAuthLoading] = useState(false)
-  const [authError, setAuthError] = useState('')
   const [introPlaying, setIntroPlaying] = useState(false)
   const isLoginScreen = activePage === 'access' || activePage === 'login' || (activePage === 'portal' && !isAuthed)
 
@@ -501,40 +566,24 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
-  async function handleLogin(event) {
-    event.preventDefault()
-    if (!password.trim()) return
-
-    try {
-      setAuthLoading(true)
-      setAuthError('')
-      await api.login(password.trim())
-      setPassword('')
-      setIsAuthed(true)
-      setIntroPlaying(true)
-      window.setTimeout(() => {
-        setIntroPlaying(false)
-        setActivePage('portal')
-      }, 7000)
-    } catch (err) {
-      setAuthError('Invalid password')
-    } finally {
-      setAuthLoading(false)
-    }
+  function handleLoginSuccess() {
+    setIsAuthed(true)
+    setIntroPlaying(true)
+    window.setTimeout(() => {
+      setIntroPlaying(false)
+      setActivePage('portal')
+    }, 7000)
   }
 
   return (
-    <div className={isLoginScreen ? 'page page-login' : 'page'}>
+    <div className={isLoginScreen ? 'page page-login' : activePage === 'signup' ? 'page page-signup' : 'page'}>
       {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
 
       {activePage === 'access' ? <AccessPage onNavigate={setActivePage} isAuthed={isAuthed} /> : null}
+      {activePage === 'signup' ? <SignupPage onBack={() => setActivePage('access')} /> : null}
       {activePage === 'login' ? (
         <LoginPage
-          password={password}
-          onPasswordChange={setPassword}
-          onSubmit={handleLogin}
-          loading={authLoading}
-          error={authError}
+          onSuccess={handleLoginSuccess}
           onBack={() => setActivePage('access')}
         />
       ) : null}
@@ -543,11 +592,7 @@ export default function App() {
           <PortalDashboard />
         ) : (
           <LoginPage
-            password={password}
-            onPasswordChange={setPassword}
-            onSubmit={handleLogin}
-            loading={authLoading}
-            error={authError}
+            onSuccess={handleLoginSuccess}
             onBack={() => setActivePage('access')}
           />
         )
