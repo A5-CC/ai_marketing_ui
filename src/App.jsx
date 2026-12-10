@@ -175,12 +175,14 @@ function LoginPage({ onSuccess, onBack }) {
           </button>
         </form>
         {api.usesCognito && resetMode === 'login' ? (
-          <button id="forgot-password" type="button" className="text-button" onClick={openPasswordReset}>
+          <button id="forgot-password" type="button" className="text-button login-forgot-button" onClick={openPasswordReset}>
             Forgot Password?
           </button>
         ) : null}
-        <button type="button" className="text-button" onClick={onBack}>Back to Login</button>
       </div>
+      <button type="button" className="signup-back-button login-back-button" aria-label="Back to Login" title="Back to Login" onClick={onBack}>
+        ↩
+      </button>
 
       {resetOpen ? (
         <div className="reset-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closePasswordReset() }}>

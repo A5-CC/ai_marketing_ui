@@ -163,6 +163,10 @@ body {
   place-items: center;
 }
 
+.page.page-login > .remas-login-screen {
+  filter: none;
+}
+
 .remas-login-card {
   width: 320px;
   max-width: calc(100vw - 32px);
@@ -201,11 +205,14 @@ body {
 .remas-login-card .primary-button {
   width: 100%;
   margin-top: 10px;
+  padding: 10px;
+  border: 0;
   border-radius: 5px;
   background: #000;
   color: #fff;
   font-size: 14px;
   font-weight: 100;
+  cursor: pointer;
 }
 
 .entry-card .primary-button {
@@ -226,10 +233,41 @@ body {
 }
 
 .remas-login-card .text-button {
+  display: block;
+  margin-right: auto;
+  margin-left: auto;
   margin-top: 15px;
   color: #111;
   font-size: 12px;
   text-decoration: underline;
+}
+
+#forgot-password.login-forgot-button {
+  display: block;
+  width: auto;
+  margin: 15px auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+#forgot-password.login-forgot-button:hover {
+  background: transparent;
+  color: #444;
+}
+
+.login-back-button {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 20;
+  margin: 0;
 }
 
 .reset-dialog-backdrop {
