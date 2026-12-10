@@ -280,11 +280,9 @@ function SignupPage({ onBack }) {
 
   return (
     <main className="signup-page">
-      <div className="signup-topbar">
-        <button type="button" className="signup-back-button" onClick={onBack}>
-          Back to Login
-        </button>
-      </div>
+      <button type="button" className="signup-back-button signup-back-symbol" aria-label="Back to Login" title="Back to Login" onClick={onBack}>
+        ↩
+      </button>
       <section className="signup-form-shell">
         <div className="signup-form-card">
           <p className="eyebrow">SIGN UP</p>
