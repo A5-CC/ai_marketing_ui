@@ -294,7 +294,19 @@ body {
   width: 320px;
   max-width: calc(100vw - 32px);
   padding: 36px 20px 20px;
+  color: #000;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.reset-dialog h2,
+.reset-dialog p,
+.reset-dialog .reset-dialog-message {
+  color: #000;
+}
+
+.reset-dialog .remas-password-input,
+.reset-dialog .remas-password-input::placeholder {
+  color: #000;
 }
 
 .reset-dialog-close {
