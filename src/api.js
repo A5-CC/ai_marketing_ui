@@ -11,7 +11,27 @@ const COGNITO_REGION = import.meta.env.VITE_COGNITO_REGION || 'us-east-2'
 const COGNITO_CLIENT_ID = import.meta.env.VITE_COGNITO_USER_POOL_CLIENT_ID || ''
 const cognito = new CognitoIdentityProviderClient({ region: COGNITO_REGION })
 const tokenStorageKey = COGNITO_CLIENT_ID ? 'dpm_cognito_id_token' : 'dpm_access_token'
-let authToken = localStorage.getItem(tokenStorageKey) || ''
+const tokenStorage = (() => {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+})()
+
+try {
+  // Remove the old shared token so it cannot collide with this tab's session.
+  window.localStorage.removeItem(tokenStorageKey)
+} catch {
+  // Storage may be disabled or full; authentication still works in memory.
+}
+
+let authToken = ''
+try {
+  authToken = tokenStorage?.getItem(tokenStorageKey) || ''
+} catch {
+  // Continue with an in-memory session if browser storage is unavailable.
+}
 
 function buildAuthHeaders() {
   return authToken ? { Authorization: `Bearer ${authToken}` } : {}
@@ -19,10 +39,14 @@ function buildAuthHeaders() {
 
 function setAuthToken(token) {
   authToken = token || ''
-  if (authToken) {
-    localStorage.setItem(tokenStorageKey, authToken)
-  } else {
-    localStorage.removeItem(tokenStorageKey)
+  try {
+    if (authToken) {
+      tokenStorage?.setItem(tokenStorageKey, authToken)
+    } else {
+      tokenStorage?.removeItem(tokenStorageKey)
+    }
+  } catch {
+    // Keep the token in memory so storage quota errors do not block sign-in.
   }
 }
 

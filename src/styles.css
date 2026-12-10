@@ -183,6 +183,7 @@ body {
   border-radius: 10px;
   background: #ccc;
   color: #080808;
+  font: 15px/normal 'Roboto', sans-serif;
   text-align: center;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
 }
@@ -192,6 +193,7 @@ body {
   color: #000;
   font-size: 1.5rem;
   font-weight: 100;
+  line-height: normal;
 }
 
 .remas-login-card .stack-form {
@@ -209,6 +211,7 @@ body {
   background: #fff;
   color: #111;
   font-size: 14px;
+  line-height: normal;
 }
 
 .remas-login-card .primary-button {
@@ -221,6 +224,7 @@ body {
   color: #fff;
   font-size: 14px;
   font-weight: 100;
+  line-height: normal;
   cursor: pointer;
 }
 
