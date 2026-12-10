@@ -11,15 +11,19 @@ function SiteHeader({ activePage, onNavigate, isAuthed }) {
         <p className="eyebrow">DIGITAL PRODUCTS</p>
         <h1>Lead Intelligence Portal</h1>
       </div>
-      <span className="badge">{isAuthed ? 'PORTAL ACCESS' : 'CLIENT ACCESS'}</span>
-      <nav className="site-nav">
-        <button type="button" className={activePage === 'signup' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('signup')}>
-          Sign Up
-        </button>
-        <button type="button" className={activePage === 'login' || activePage === 'portal' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
-          {isAuthed ? 'Portal' : 'Login'}
-        </button>
-      </nav>
+      {activePage !== 'portal' ? (
+        <span className="badge">{isAuthed ? 'PORTAL ACCESS' : 'CLIENT ACCESS'}</span>
+      ) : null}
+      {activePage !== 'portal' ? (
+        <nav className="site-nav">
+          <button type="button" className={activePage === 'signup' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('signup')}>
+            Sign Up
+          </button>
+          <button type="button" className={activePage === 'login' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate(isAuthed ? 'portal' : 'login')}>
+            {isAuthed ? 'Portal' : 'Login'}
+          </button>
+        </nav>
+      ) : null}
     </header>
   )
 }
@@ -577,7 +581,7 @@ export default function App() {
 
   return (
     <div className={isLoginScreen ? 'page page-login' : activePage === 'signup' ? 'page page-signup' : 'page'}>
-      {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
+      {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && activePage !== 'portal' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
 
       {activePage === 'access' ? <AccessPage onNavigate={setActivePage} isAuthed={isAuthed} /> : null}
       {activePage === 'signup' ? <SignupPage onBack={() => setActivePage('access')} /> : null}
