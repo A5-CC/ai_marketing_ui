@@ -601,6 +601,19 @@ export default function App() {
           />
         )
       ) : null}
+      {activePage === 'portal' && isAuthed ? (
+        <button
+          type="button"
+          className="portal-logout-button"
+          onClick={() => {
+            api.logout()
+            setIsAuthed(false)
+            setActivePage('login')
+          }}
+        >
+          Log Out
+        </button>
+      ) : null}
       {introPlaying && <IntroSplash />}
     </div>
   )
