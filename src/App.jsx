@@ -541,7 +541,7 @@ function PortalDashboard() {
 export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const hashPage = window.location.hash.replace('#', '')
-    return VALID_PAGES.includes(hashPage) ? hashPage : 'access'
+    return VALID_PAGES.includes(hashPage) ? hashPage : 'signup'
   })
   const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
   const [introPlaying, setIntroPlaying] = useState(false)
