@@ -1,9 +1,12 @@
 import {
   CognitoIdentityProviderClient,
   ConfirmForgotPasswordCommand,
+  ConfirmSignUpCommand,
   ForgotPasswordCommand,
   InitiateAuthCommand,
-  RespondToAuthChallengeCommand
+  ResendConfirmationCodeCommand,
+  RespondToAuthChallengeCommand,
+  SignUpCommand
 } from '@aws-sdk/client-cognito-identity-provider'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sutdy7lh5e.execute-api.us-east-2.amazonaws.com'
@@ -34,7 +37,8 @@ try {
 }
 
 function buildAuthHeaders() {
-  return authToken ? { Authorization: `Bearer ${authToken}` } : {}
+  const token = getAuthToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 function setAuthToken(token) {
@@ -65,18 +69,24 @@ function getAuthToken() {
 }
 
 async function request(path, options = {}) {
+  if (!getAuthToken()) throw new Error('Your session has expired. Log out and sign in again.')
   const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       ...buildAuthHeaders(),
       ...(options.headers || {})
-    },
-    ...options
+    }
   })
 
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(`${res.status}: ${text || 'Request failed'}`)
+    let detail = ''
+    try { detail = JSON.parse(text).detail } catch { /* Non-JSON response. */ }
+    const error = new Error(typeof detail === 'string' ? detail : `Request failed (${res.status}).`)
+    error.status = res.status
+    throw error
   }
 
   return res.json()
@@ -84,30 +94,39 @@ async function request(path, options = {}) {
 
 export const api = {
   usesCognito: Boolean(COGNITO_CLIENT_ID),
+  signup: (email, password) => {
+    requireCognito()
+    return cognito.send(new SignUpCommand({
+      ClientId: COGNITO_CLIENT_ID,
+      Username: email.trim(),
+      Password: password,
+      UserAttributes: [{ Name: 'email', Value: email.trim() }]
+    }))
+  },
+  confirmSignup: (email, code) => {
+    requireCognito()
+    return cognito.send(new ConfirmSignUpCommand({ ClientId: COGNITO_CLIENT_ID, Username: email.trim(), ConfirmationCode: code.trim() }))
+  },
+  resendConfirmation: (email) => {
+    requireCognito()
+    return cognito.send(new ResendConfirmationCodeCommand({ ClientId: COGNITO_CLIENT_ID, Username: email.trim() }))
+  },
   login: async (email, password) => {
-    if (COGNITO_CLIENT_ID) {
-      const result = await cognito.send(new InitiateAuthCommand({
-        AuthFlow: 'USER_PASSWORD_AUTH',
-        ClientId: COGNITO_CLIENT_ID,
-        AuthParameters: { USERNAME: email.trim(), PASSWORD: password }
-      }))
+    requireCognito()
+    const result = await cognito.send(new InitiateAuthCommand({
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      ClientId: COGNITO_CLIENT_ID,
+      AuthParameters: { USERNAME: email.trim(), PASSWORD: password }
+    }))
 
-      if (result.ChallengeName === 'NEW_PASSWORD_REQUIRED') {
-        return { challengeName: result.ChallengeName, session: result.Session }
-      }
-
-      const token = result.AuthenticationResult?.IdToken
-      if (!token) throw new Error('Sign-in did not return an ID token.')
-      setAuthToken(token)
-      return { access_token: token }
+    if (result.ChallengeName === 'NEW_PASSWORD_REQUIRED') {
+      return { challengeName: result.ChallengeName, session: result.Session }
     }
 
-    const data = await request('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ password })
-    })
-    setAuthToken(data.access_token)
-    return data
+    const token = result.AuthenticationResult?.IdToken
+    if (!token) throw new Error('Sign-in did not return an ID token.')
+    setAuthToken(token)
+    return { access_token: token }
   },
   completeNewPassword: async (email, newPassword, session) => {
     const result = await cognito.send(new RespondToAuthChallengeCommand({
@@ -140,18 +159,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ query, max_results: maxResults })
     }),
-  createSignupSetupIntent: () =>
-    request('/api/v1/billing/setup-intent', {
-      method: 'POST',
-      body: JSON.stringify({})
-    }),
-  signupBusiness: (payload) =>
-    request('/api/v1/clients/signup', {
-      method: 'POST',
+  saveProfile: (payload) =>
+    request('/api/v1/customer/profile', {
+      method: 'PUT',
       body: JSON.stringify(payload)
     }),
+  billingStatus: () => request('/api/v1/billing/status'),
+  checkout: () => request('/api/v1/billing/checkout', { method: 'POST' }),
+  billingPortal: () => request('/api/v1/billing/portal', { method: 'POST' }),
   logout: () => setAuthToken(''),
-  getToken: () => getAuthToken()
+  getToken: () => getAuthToken(),
+  getEmail: () => {
+    try {
+      const token = getAuthToken()
+      return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''
+    } catch { return '' }
+  }
+}
+
+function requireCognito() {
+  if (!COGNITO_CLIENT_ID) throw new Error('Cognito is not configured. Set VITE_COGNITO_USER_POOL_CLIENT_ID to a public app client ID and rebuild the frontend.')
 }
 
 export { API_BASE_URL }

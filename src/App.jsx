@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { clearDraft, emptyDraft, passwordError, profileFromDraft, readDraft, sameEmail, writeDraft } from './onboarding'
 
-const VALID_PAGES = ['access', 'signup', 'login', 'portal']
+const VALID_PAGES = ['access', 'signup', 'login', 'verify', 'portal']
 const REMAS_LOGO_URL = 'https://a5-rd.github.io/remas_ui/logo.png'
 
 function SiteHeader({ activePage, onNavigate, isAuthed }) {
@@ -44,10 +45,11 @@ function AccessPage({ onNavigate, isAuthed }) {
   )
 }
 
-function LoginPage({ onSuccess, onBack }) {
-  const [email, setEmail] = useState('')
+function LoginPage({ onSuccess, onBack, onVerify, initialEmail = '' }) {
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [resetMode, setResetMode] = useState('login')
   const [challengeSession, setChallengeSession] = useState('')
@@ -62,6 +64,10 @@ function LoginPage({ onSuccess, onBack }) {
     setMessage('')
 
     try {
+      if (resetMode === 'new-password' || resetMode === 'reset') {
+        const validation = passwordError(newPassword, confirmPassword)
+        if (validation) { setError(validation); return }
+      }
       setLoading(true)
       if (resetMode === 'login') {
         const result = await api.login(email, password)
@@ -77,6 +83,7 @@ function LoginPage({ onSuccess, onBack }) {
         await api.completeNewPassword(email, newPassword, challengeSession)
         setPassword('')
         setNewPassword('')
+        setConfirmPassword('')
         onSuccess()
       } else if (resetMode === 'forgot') {
         await api.forgotPassword(email)
@@ -88,10 +95,16 @@ function LoginPage({ onSuccess, onBack }) {
         setResetOpen(false)
         setPassword('')
         setNewPassword('')
+        setConfirmPassword('')
         setResetCode('')
         setMessage('Password updated. Sign in with your new password.')
       }
     } catch (err) {
+      if (err.name === 'UserNotConfirmedException') {
+        setPassword('')
+        onVerify(email)
+        return
+      }
       setError(err.message || 'Unable to complete that request. Please try again.')
     } finally {
       setLoading(false)
@@ -106,6 +119,7 @@ function LoginPage({ onSuccess, onBack }) {
     setResetMode('forgot')
     setResetCode('')
     setNewPassword('')
+    setConfirmPassword('')
     setResetOpen(true)
   }
 
@@ -113,6 +127,8 @@ function LoginPage({ onSuccess, onBack }) {
     setError('')
     setMessage('')
     setResetMode('login')
+    setNewPassword('')
+    setConfirmPassword('')
     setResetOpen(false)
   }
 
@@ -131,6 +147,7 @@ function LoginPage({ onSuccess, onBack }) {
     <section className="remas-login-screen">
       <div className="remas-login-card">
         <h2>{title}</h2>
+        {!api.usesCognito ? <div className="error" role="alert">Cognito is not configured. Customer login and the paid portal are unavailable. Configure a public Cognito app client and rebuild.</div> : null}
         {error && !resetOpen ? <div className="error">{error}</div> : null}
         {message && !resetOpen ? <p className="signup-status" role="status">{message}</p> : null}
         <form onSubmit={submit} className="stack-form">
@@ -172,9 +189,10 @@ function LoginPage({ onSuccess, onBack }) {
                 required
               />
               <p className="signup-status">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+              <input className="remas-password-input" aria-label="Confirm new password" type="password" placeholder="Confirm new password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" required />
             </>
           ) : null}
-          <button className="primary-button" type="submit" disabled={loading}>
+          <button className="primary-button" type="submit" disabled={loading || !api.usesCognito}>
             {loading ? 'Please wait…' : resetMode === 'login' ? 'Login' : resetMode === 'forgot' ? 'Send Reset Code' : resetMode === 'reset' ? 'Update Password' : 'Set Password'}
           </button>
         </form>
@@ -183,6 +201,7 @@ function LoginPage({ onSuccess, onBack }) {
             Forgot Password?
           </button>
         ) : null}
+        {api.usesCognito && resetMode === 'login' ? <button type="button" className="text-button" onClick={() => onVerify(email)}>Verify an account</button> : null}
       </div>
       <button type="button" className="signup-back-button login-back-button" aria-label="Back to Login" title="Back to Login" onClick={onBack}>
         ↩
@@ -230,6 +249,7 @@ function LoginPage({ onSuccess, onBack }) {
                     required
                   />
                   <p className="reset-dialog-message">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+                  <input className="remas-password-input" aria-label="Confirm new password" type="password" placeholder="Confirm new password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" required />
                 </>
               )}
               <button className="primary-button" type="submit" disabled={loading}>
@@ -255,26 +275,39 @@ function IntroSplash() {
   )
 }
 
-function SignupPage({ onBack }) {
-  const [formData, setFormData] = useState({
-    business_name: '',
-    email: '',
-    website_url: '',
-    product_url: '',
-    description: ''
-  })
+function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
+  const [formData, setFormData] = useState(() => readDraft() || { ...emptyDraft })
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const [status, setStatus] = useState('')
+  const [storageWarning, setStorageWarning] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  function updateField(key, value) {
+    const next = { ...formData, [key]: value }
+    setFormData(next)
+    if (!writeDraft(next)) setStorageWarning('Your business details are kept only while this page remains open because session storage is unavailable. Do not refresh or leave this tab before they are saved.')
+    else setStorageWarning('')
+  }
 
   async function submit(event) {
     event.preventDefault()
     setStatus('')
 
     try {
+      if (isAuthed) {
+        if (!sameEmail(formData.email, api.getEmail())) { setStatus('Business details must use the email of the signed-in account.'); return }
+        onResume()
+        return
+      }
+      const validation = passwordError(password, confirmation)
+      if (validation) { setStatus(validation); return }
       setSubmitting(true)
-      await api.signupBusiness(formData)
-      setStatus('Thanks — your information has been submitted.')
-      setFormData({ business_name: '', email: '', website_url: '', product_url: '', description: '' })
+      const result = await api.signup(formData.email, password)
+      setPassword('')
+      setConfirmation('')
+      if (result.UserConfirmed) onLogin(formData.email)
+      else onVerify(formData.email)
     } catch (error) {
       setStatus(error.message || 'Unable to submit right now. Please try again.')
     } finally {
@@ -290,7 +323,9 @@ function SignupPage({ onBack }) {
       <section className="signup-form-shell">
         <div className="signup-form-card">
           <p className="eyebrow">SIGN UP</p>
-          <h1>Tell us about your business</h1>
+          <h1>{isAuthed ? 'Complete your business details' : 'Create your account'}</h1>
+          <p>{isAuthed ? 'Complete your details to save them to your account.' : 'Verify your email, then sign in to save your business details and choose a subscription.'}</p>
+          {!api.usesCognito && <div className="error" role="alert">Cognito is not configured. Signup is unavailable until a public app client is configured and the frontend is rebuilt.</div>}
           <form className="signup-form" onSubmit={submit}>
             <label>
               Business name
@@ -298,7 +333,7 @@ function SignupPage({ onBack }) {
                 required
                 autoComplete="organization"
                 value={formData.business_name}
-                onChange={(event) => setFormData((current) => ({ ...current, business_name: event.target.value }))}
+                onChange={(event) => updateField('business_name', event.target.value)}
                 placeholder="Your business name"
               />
             </label>
@@ -309,7 +344,7 @@ function SignupPage({ onBack }) {
                 type="email"
                 autoComplete="email"
                 value={formData.email}
-                onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
+                onChange={(event) => updateField('email', event.target.value)}
                 placeholder="you@yourbusiness.com"
               />
             </label>
@@ -320,7 +355,7 @@ function SignupPage({ onBack }) {
                 type="url"
                 autoComplete="url"
                 value={formData.website_url}
-                onChange={(event) => setFormData((current) => ({ ...current, website_url: event.target.value }))}
+                onChange={(event) => updateField('website_url', event.target.value)}
                 placeholder="https://yourbusiness.com"
               />
             </label>
@@ -330,7 +365,7 @@ function SignupPage({ onBack }) {
                 required
                 type="url"
                 value={formData.product_url}
-                onChange={(event) => setFormData((current) => ({ ...current, product_url: event.target.value }))}
+                onChange={(event) => updateField('product_url', event.target.value)}
                 placeholder="https://yourbusiness.com/product"
               />
             </label>
@@ -340,18 +375,187 @@ function SignupPage({ onBack }) {
                 required
                 rows={5}
                 value={formData.description}
-                onChange={(event) => setFormData((current) => ({ ...current, description: event.target.value }))}
+                onChange={(event) => updateField('description', event.target.value)}
                 placeholder="Describe what you offer and who it is for."
               />
             </label>
-            {status && <p className="signup-status" role="status">{status}</p>}
-            <button className="signup-submit-button" type="submit" disabled={submitting}>
-              {submitting ? 'Submitting…' : 'Submit'}
+            {!isAuthed && <>
+              <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required /></label>
+              <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} required /></label>
+              <p className="signup-status">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+            </>}
+            {storageWarning && <p className="signup-status" role="alert">{storageWarning}</p>}
+            {status && <p className="signup-status" role="alert">{status}</p>}
+            <button className="signup-submit-button" type="submit" disabled={submitting || !api.usesCognito}>
+              {submitting ? 'Creating account…' : isAuthed ? 'Save details' : 'Create account'}
             </button>
           </form>
+          {!isAuthed && <button type="button" className="signup-link" onClick={() => onLogin(formData.email)}>Already have an account? Sign in</button>}
         </div>
       </section>
     </main>
+  )
+}
+
+function VerifyPage({ initialEmail, onLogin, onBack }) {
+  const [email, setEmail] = useState(initialEmail || '')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('Enter the code sent to your email. If you need a new code, request one below.')
+
+  async function run(resend) {
+    setError('')
+    setMessage('')
+    if (!email.trim()) { setError('Enter your email address first.'); return }
+    try {
+      setBusy(true)
+      if (resend) {
+        await api.resendConfirmation(email)
+        setMessage('A new verification code was requested. Check your email and spam folder.')
+      } else {
+        await api.confirmSignup(email, code)
+        onLogin(email)
+      }
+    } catch (err) {
+      setError(err.message || 'Verification failed. Please try again.')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <section className="remas-login-screen">
+      <div className="remas-login-card">
+        <h2>Verify your email</h2>
+        {message && <p className="login-message" role="status">{message}</p>}
+        {error && <div className="error" role="alert">{error}</div>}
+        <form className="stack-form" onSubmit={(event) => { event.preventDefault(); run(false) }}>
+          <input type="email" aria-label="Email address" placeholder="Email address" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <input aria-label="Verification code" placeholder="Verification code" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} required />
+          <button className="primary-button" type="submit" disabled={busy || !api.usesCognito}>{busy ? 'Please wait…' : 'Verify email'}</button>
+        </form>
+        <button className="text-button" type="button" disabled={busy || !api.usesCognito} onClick={() => run(true)}>Resend verification code</button>
+        <button className="text-button" type="button" onClick={() => onLogin(email)}>Back to login</button>
+        {!api.usesCognito && <p className="login-message" role="alert">Cognito is not configured. Verification is unavailable.</p>}
+      </div>
+      <button type="button" className="signup-back-button login-back-button" aria-label="Back" onClick={onBack}>↩</button>
+    </section>
+  )
+}
+
+function ProfileSync({ onEdit, onPendingChange }) {
+  const [draft, setDraft] = useState(() => readDraft())
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const email = api.getEmail()
+  const matches = draft && sameEmail(draft.email, email)
+  const complete = draft && ['business_name', 'website_url', 'product_url', 'description'].every((key) => draft[key].trim())
+
+  useEffect(() => {
+    if (!draft || !matches || !complete) return undefined
+    let active = true
+    setBusy(true)
+    setError('')
+    api.saveProfile(profileFromDraft(draft)).then(() => {
+      if (!active) return
+      if (JSON.stringify(readDraft()) === JSON.stringify(draft)) clearDraft()
+      const remaining = readDraft()
+      setDraft(remaining)
+      onPendingChange(Boolean(remaining))
+    }).catch((err) => {
+      if (active) setError(err.message || 'Unable to save business details.')
+    }).finally(() => { if (active) setBusy(false) })
+    return () => { active = false }
+  }, [attempt]) // Draft is intentionally frozen for each save attempt.
+
+  if (!draft) return null
+  return (
+    <section className="card profile-notice" aria-live="polite">
+      <strong>Business details {busy ? 'are being saved' : 'not yet saved'}</strong>
+      {!matches && <p>Your saved signup details belong to {draft.email || 'an unspecified email'}. Sign in with that account to save them; they will not be sent to this account.</p>}
+      {matches && !complete && <p>Your business details are incomplete. Return to signup to finish them.</p>}
+      {error && <p role="alert">Could not save your business details: {error} They remain in this tab for retry. If your session expired, log out and sign in again.</p>}
+      {error && <button className="billing-button" type="button" disabled={busy} onClick={() => setAttempt((value) => value + 1)}>Retry saving details</button>}
+      {!complete && <button className="billing-button" type="button" onClick={onEdit}>Edit details</button>}
+      <button className="billing-button" type="button" disabled={busy} onClick={() => {
+        if (window.confirm('Discard these unsaved business details? This cannot be undone.')) {
+          clearDraft()
+          setDraft(null)
+          onPendingChange(false)
+        }
+      }}>Discard unsaved details</button>
+    </section>
+  )
+}
+
+function PortalAccess({ onEdit }) {
+  const [status, setStatus] = useState(null)
+  const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [busy, setBusy] = useState('')
+  const [profilePending, setProfilePending] = useState(() => Boolean(readDraft()))
+  const requestId = useRef(0)
+
+  async function checkStatus() {
+    const id = ++requestId.current
+    setStatus(null)
+    setError('')
+    try {
+      const result = await api.billingStatus()
+      if (typeof result.active !== 'boolean' || typeof result.has_customer !== 'boolean') throw new Error('The billing status response is invalid.')
+      if (id === requestId.current) setStatus(result)
+    } catch (err) {
+      if (id === requestId.current) setError(`Unable to verify billing status: ${err.message || 'Network error'}. Check the billing service configuration or try again. If your session expired, log out and sign in again.`)
+    }
+  }
+
+  useEffect(() => {
+    checkStatus()
+    function onReturn() { if (document.visibilityState === 'visible') checkStatus() }
+    window.addEventListener('pageshow', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
+    return () => {
+      requestId.current += 1
+      window.removeEventListener('pageshow', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
+    }
+  }, [])
+
+  async function openBilling(kind) {
+    setActionError('')
+    setBusy(kind)
+    try {
+      const result = await (kind === 'checkout' ? api.checkout() : api.billingPortal())
+      const url = new URL(result.url)
+      if (url.protocol !== 'https:' || url.username || url.password) throw new Error('The billing service returned an invalid redirect URL.')
+      window.location.assign(url.href)
+    } catch (err) {
+      setActionError(`Unable to open ${kind === 'checkout' ? 'Checkout' : 'billing portal'}: ${err.message || 'Network error'}. Check the billing service configuration or try again.`)
+      if (err.status === 409) checkStatus()
+    } finally { setBusy('') }
+  }
+
+  return (
+    <>
+      <ProfileSync onEdit={onEdit} onPendingChange={setProfilePending} />
+      <section className="card billing-panel" aria-live="polite">
+        <div>
+          <p className="panel-kicker">SUBSCRIPTION</p>
+          <h2>{status ? (status.active ? 'Subscription active' : 'Subscription inactive') : error ? 'Billing status unavailable' : 'Checking billing status…'}</h2>
+          {status && !status.active && <p>Access requires an active subscription. If you just returned from Checkout or canceled it, check your status again or retry Checkout. Payment is confirmed only when billing reports it active.</p>}
+          {status?.active && <p>Your subscription is active. Manage your subscription in the billing portal.</p>}
+          {error && <p role="alert">{error}</p>}
+          {actionError && <p role="alert">{actionError}</p>}
+          {profilePending && <p>Save your pending business details before opening Checkout or the billing portal so they are not lost on redirect.</p>}
+        </div>
+        <div className="billing-actions">
+          <button className="billing-button" type="button" onClick={checkStatus} disabled={Boolean(busy)}>Refresh status</button>
+          {status && !status.active && <button className="billing-button" type="button" onClick={() => openBilling('checkout')} disabled={Boolean(busy) || profilePending}>{busy === 'checkout' ? 'Opening…' : 'Continue to Checkout'}</button>}
+          {status?.has_customer && <button className="billing-button" type="button" onClick={() => openBilling('portal')} disabled={Boolean(busy) || profilePending}>{busy === 'portal' ? 'Opening…' : 'Manage billing'}</button>}
+        </div>
+      </section>
+      {status?.active === true && <PortalDashboard />}
+    </>
   )
 }
 
@@ -545,11 +749,11 @@ function PortalDashboard() {
 export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const hashPage = window.location.hash.replace('#', '')
-    return VALID_PAGES.includes(hashPage) ? hashPage : 'signup'
+    return VALID_PAGES.includes(hashPage) ? hashPage : api.usesCognito && api.getToken() ? 'portal' : 'signup'
   })
-  const [isAuthed, setIsAuthed] = useState(Boolean(api.getToken()))
-  const [introPlaying, setIntroPlaying] = useState(false)
-  const isLoginScreen = activePage === 'access' || activePage === 'login' || (activePage === 'portal' && !isAuthed)
+  const [isAuthed, setIsAuthed] = useState(Boolean(api.usesCognito && api.getToken()))
+  const [accountEmail, setAccountEmail] = useState(() => readDraft()?.email || '')
+  const isLoginScreen = activePage === 'access' || activePage === 'login' || activePage === 'verify' || (activePage === 'portal' && !isAuthed)
 
   useEffect(() => {
     const currentHash = window.location.hash.replace('#', '')
@@ -572,32 +776,36 @@ export default function App() {
 
   function handleLoginSuccess() {
     setIsAuthed(true)
-    setIntroPlaying(true)
-    window.setTimeout(() => {
-      setIntroPlaying(false)
-      setActivePage('portal')
-    }, 7000)
+    setActivePage('portal')
   }
+
+  function showLogin(email) { setAccountEmail(email || ''); setActivePage('login') }
+  function showVerify(email) { setAccountEmail(email || ''); setActivePage('verify') }
 
   return (
     <div className={isLoginScreen ? 'page page-login' : activePage === 'signup' ? 'page page-signup' : 'page'}>
       {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && activePage !== 'portal' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
 
       {activePage === 'access' ? <AccessPage onNavigate={setActivePage} isAuthed={isAuthed} /> : null}
-      {activePage === 'signup' ? <SignupPage onBack={() => setActivePage('access')} /> : null}
+      {activePage === 'signup' ? <SignupPage onBack={() => setActivePage(isAuthed ? 'portal' : 'access')} onVerify={showVerify} onLogin={showLogin} isAuthed={isAuthed} onResume={() => setActivePage('portal')} /> : null}
+      {activePage === 'verify' ? <VerifyPage initialEmail={accountEmail} onLogin={showLogin} onBack={() => setActivePage('login')} /> : null}
       {activePage === 'login' ? (
         <LoginPage
           onSuccess={handleLoginSuccess}
           onBack={() => setActivePage('access')}
+          onVerify={showVerify}
+          initialEmail={accountEmail}
         />
       ) : null}
       {activePage === 'portal' ? (
         isAuthed ? (
-          <PortalDashboard />
+          <PortalAccess onEdit={() => setActivePage('signup')} />
         ) : (
           <LoginPage
             onSuccess={handleLoginSuccess}
             onBack={() => setActivePage('access')}
+            onVerify={showVerify}
+            initialEmail={accountEmail}
           />
         )
       ) : null}
@@ -614,7 +822,6 @@ export default function App() {
           Log Out
         </button>
       ) : null}
-      {introPlaying && <IntroSplash />}
     </div>
   )
 }
