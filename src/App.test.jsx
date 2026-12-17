@@ -40,6 +40,8 @@ describe('customer onboarding', () => {
     await user.type(screen.getByLabelText('Business website'), 'https://example.com')
     await user.type(screen.getByLabelText('Product or service link to advertise'), 'https://example.com/product')
     await user.type(screen.getByLabelText('Product or service description'), 'A useful product')
+    expect(screen.getByText('Credit or debit card')).toBeTruthy()
+    expect(screen.getByText('Secure card entry through Stripe Checkout')).toBeTruthy()
     await user.type(screen.getByLabelText('Password', { exact: true }), 'ValidPassword1!')
     await user.type(screen.getByLabelText('Confirm password'), 'WrongPassword1!')
     await user.click(screen.getByRole('button', { name: 'Submit' }))

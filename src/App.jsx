@@ -276,6 +276,7 @@ function IntroSplash() {
 
 function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
   const [formData, setFormData] = useState(() => readDraft() || { ...emptyDraft })
+  const [paymentMethod, setPaymentMethod] = useState('card')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [status, setStatus] = useState('')
@@ -377,6 +378,15 @@ function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
                 placeholder="Describe what you offer and who it is for."
               />
             </label>
+            <fieldset className="payment-method-fieldset">
+              <legend>Payment method</legend>
+              <label className={paymentMethod === 'card' ? 'payment-method-option selected' : 'payment-method-option'}>
+                <input type="radio" name="payment-method" value="card" checked={paymentMethod === 'card'} onChange={() => setPaymentMethod('card')} />
+                <span className="payment-card-icon" aria-hidden="true">▣</span>
+                <span><strong>Credit or debit card</strong><small>Secure card entry through Stripe Checkout</small></span>
+              </label>
+              <p className="payment-method-help">Your card is entered on Stripe’s secure checkout page after you verify your email and sign in. We never see or store your full card number.</p>
+            </fieldset>
             {!isAuthed && <>
               <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required /></label>
               <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} required /></label>

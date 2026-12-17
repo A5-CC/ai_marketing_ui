@@ -137,6 +137,40 @@ body {
   outline-offset: 1px;
 }
 
+.payment-method-fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #555;
+  border-radius: 6px;
+}
+
+.payment-method-fieldset legend {
+  padding: 0 6px;
+  color: #eee;
+  font-size: 14px;
+}
+
+.payment-method-option {
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: center;
+  gap: 12px !important;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.payment-method-option.selected { border-color: #ddd; background: #242424; }
+.payment-method-option input { width: auto; margin: 0; accent-color: #fff; }
+.payment-card-icon { font-size: 22px; color: #fff; }
+.payment-method-option span:last-child { display: grid; gap: 2px; }
+.payment-method-option small { color: #bbb; font-size: 12px; font-weight: 400; }
+.payment-method-help { margin: 0; color: #bbb; font-size: 13px; }
+
 .signup-submit-button {
   justify-self: end;
   min-width: 140px;
