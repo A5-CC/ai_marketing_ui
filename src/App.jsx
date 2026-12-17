@@ -201,7 +201,6 @@ function LoginPage({ onSuccess, onBack, onVerify, initialEmail = '' }) {
             Forgot Password?
           </button>
         ) : null}
-        {api.usesCognito && resetMode === 'login' ? <button type="button" className="text-button" onClick={() => onVerify(email)}>Verify an account</button> : null}
       </div>
       <button type="button" className="signup-back-button login-back-button" aria-label="Back to Login" title="Back to Login" onClick={onBack}>
         ↩
@@ -323,8 +322,7 @@ function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
       <section className="signup-form-shell">
         <div className="signup-form-card">
           <p className="eyebrow">SIGN UP</p>
-          <h1>{isAuthed ? 'Complete your business details' : 'Create your account'}</h1>
-          <p>{isAuthed ? 'Complete your details to save them to your account.' : 'Verify your email, then sign in to save your business details and choose a subscription.'}</p>
+          <h1>{isAuthed ? 'Complete your business details' : 'Tell us about your business'}</h1>
           {!api.usesCognito && <div className="error" role="alert">Cognito is not configured. Signup is unavailable until a public app client is configured and the frontend is rebuilt.</div>}
           <form className="signup-form" onSubmit={submit}>
             <label>
@@ -387,10 +385,9 @@ function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
             {storageWarning && <p className="signup-status" role="alert">{storageWarning}</p>}
             {status && <p className="signup-status" role="alert">{status}</p>}
             <button className="signup-submit-button" type="submit" disabled={submitting || !api.usesCognito}>
-              {submitting ? 'Creating account…' : isAuthed ? 'Save details' : 'Create account'}
+              {submitting ? 'Submitting…' : isAuthed ? 'Save details' : 'Submit'}
             </button>
           </form>
-          {!isAuthed && <button type="button" className="signup-link" onClick={() => onLogin(formData.email)}>Already have an account? Sign in</button>}
         </div>
       </section>
     </main>
@@ -753,6 +750,7 @@ export default function App() {
   })
   const [isAuthed, setIsAuthed] = useState(Boolean(api.usesCognito && api.getToken()))
   const [accountEmail, setAccountEmail] = useState(() => readDraft()?.email || '')
+  const [introPlaying, setIntroPlaying] = useState(false)
   const isLoginScreen = activePage === 'access' || activePage === 'login' || activePage === 'verify' || (activePage === 'portal' && !isAuthed)
 
   useEffect(() => {
@@ -776,7 +774,11 @@ export default function App() {
 
   function handleLoginSuccess() {
     setIsAuthed(true)
-    setActivePage('portal')
+    setIntroPlaying(true)
+    window.setTimeout(() => {
+      setIntroPlaying(false)
+      setActivePage('portal')
+    }, 7000)
   }
 
   function showLogin(email) { setAccountEmail(email || ''); setActivePage('login') }
@@ -784,7 +786,7 @@ export default function App() {
 
   return (
     <div className={isLoginScreen ? 'page page-login' : activePage === 'signup' ? 'page page-signup' : 'page'}>
-      {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && activePage !== 'portal' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
+      {activePage !== 'access' && activePage !== 'login' && activePage !== 'signup' && activePage !== 'verify' && activePage !== 'portal' && <SiteHeader activePage={activePage} onNavigate={setActivePage} isAuthed={isAuthed} />}
 
       {activePage === 'access' ? <AccessPage onNavigate={setActivePage} isAuthed={isAuthed} /> : null}
       {activePage === 'signup' ? <SignupPage onBack={() => setActivePage(isAuthed ? 'portal' : 'access')} onVerify={showVerify} onLogin={showLogin} isAuthed={isAuthed} onResume={() => setActivePage('portal')} /> : null}
@@ -822,6 +824,7 @@ export default function App() {
           Log Out
         </button>
       ) : null}
+      {introPlaying && <IntroSplash />}
     </div>
   )
 }
