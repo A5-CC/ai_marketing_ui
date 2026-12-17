@@ -1060,6 +1060,78 @@ body {
   margin-top: 14px;
 }
 
+.portal-home {
+  margin-bottom: 18px;
+}
+
+.portal-home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.portal-section h2 {
+  margin: 0 0 14px;
+}
+
+.preference-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 11px 0;
+  color: var(--text);
+}
+
+.preference-row input {
+  accent-color: #65758a;
+}
+
+.activity-list,
+.message-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.billing-total {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.activity-list li,
+.message-item {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+
+.activity-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.message-item > div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.message-item span,
+.message-item p {
+  color: var(--muted);
+}
+
+.message-item p {
+  margin: 7px 0 0;
+  white-space: pre-wrap;
+}
+
+.danger-button {
+  border-color: #9a6b6b;
+}
+
 .market-card p,
 .market-card small,
 .empty,
@@ -1108,6 +1180,10 @@ body {
   }
 
   .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-home-grid {
     grid-template-columns: 1fr;
   }
 

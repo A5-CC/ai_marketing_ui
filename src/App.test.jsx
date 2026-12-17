@@ -110,11 +110,11 @@ describe('billing gate', () => {
     render(<App />)
     expect(await screen.findByText(/Could not save your business details/)).toBeTruthy()
     expect(readDraft()).toEqual(draft)
-    expect(screen.getByRole('button', { name: 'Continue to Checkout' }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: 'Add card securely' }).disabled).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Retry saving details' }))
     await waitFor(() => expect(readDraft()).toBeNull())
     expect(mockApi.saveProfile).toHaveBeenLastCalledWith({ business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details' })
-    expect(screen.getByRole('button', { name: 'Continue to Checkout' }).disabled).toBe(false)
+    expect(screen.getByRole('button', { name: 'Add card securely' }).disabled).toBe(false)
   })
 
   it('never sends a pending profile to a different account', async () => {

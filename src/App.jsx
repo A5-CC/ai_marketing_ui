@@ -547,12 +547,83 @@ function PortalAccess({ onEdit }) {
         </div>
         <div className="billing-actions">
           <button className="billing-button" type="button" onClick={checkStatus} disabled={Boolean(busy)}>Refresh status</button>
-          {status && !status.active && <button className="billing-button" type="button" onClick={() => openBilling('checkout')} disabled={Boolean(busy) || profilePending}>{busy === 'checkout' ? 'Opening…' : 'Continue to Checkout'}</button>}
+          {status && !status.active && <button className="billing-button" type="button" onClick={() => openBilling('checkout')} disabled={Boolean(busy) || profilePending}>{busy === 'checkout' ? 'Opening secure card setup…' : 'Add card securely'}</button>}
           {status?.has_customer && <button className="billing-button" type="button" onClick={() => openBilling('portal')} disabled={Boolean(busy) || profilePending}>{busy === 'portal' ? 'Opening…' : 'Manage billing'}</button>}
         </div>
       </section>
+      {status?.active === true && <CustomerInbox />}
       {status?.active === true && <PortalDashboard />}
     </>
+  )
+}
+
+function CustomerInbox() {
+  const [preferences, setPreferences] = useState(null)
+  const [payments, setPayments] = useState([])
+  const [busy, setBusy] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [canceling, setCanceling] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      api.getPreferences ? api.getPreferences() : Promise.resolve({ product_updates: true, campaign_reports: true, lead_alerts: true, billing_updates: true }),
+      api.paymentActivity ? api.paymentActivity() : Promise.resolve([]),
+    ]).then(([nextPreferences, nextPayments]) => {
+      if (!active) return
+      setPreferences(nextPreferences)
+      setPayments(nextPayments)
+    }).catch((err) => active && setError(err.message || 'Unable to load your account activity.')).finally(() => active && setBusy(false))
+    return () => { active = false }
+  }, [])
+
+  async function savePreferences() {
+    setSaving(true)
+    setMessage('')
+    try {
+      setPreferences(await api.savePreferences(preferences))
+      setMessage('Email preferences saved.')
+    } catch (err) { setError(err.message || 'Unable to save email preferences.') }
+    finally { setSaving(false) }
+  }
+
+  async function cancelSubscription() {
+    if (!window.confirm('Cancel your subscription at the end of the current billing period?')) return
+    setCanceling(true)
+    try {
+      const result = await api.cancelSubscription()
+      setMessage(result.canceled ? 'Your subscription is scheduled to cancel at the end of the billing period.' : result.message)
+    } catch (err) { setError(err.message || 'Unable to cancel your subscription.') }
+    finally { setCanceling(false) }
+  }
+
+  if (busy) return <section className="card portal-home"><div className="loading">Loading your account activity…</div></section>
+
+  return (
+    <section className="portal-home">
+      <div className="portal-home-grid">
+        <section className="card portal-section">
+          <p className="panel-kicker">EMAIL PREFERENCES</p>
+          <h2>How we contact you</h2>
+          {preferences && Object.entries({ product_updates: 'Product updates', campaign_reports: 'Campaign reports', lead_alerts: 'Lead alerts', billing_updates: 'Billing updates' }).map(([key, label]) => (
+            <label className="preference-row" key={key}><input type="checkbox" checked={Boolean(preferences[key])} onChange={(event) => setPreferences({ ...preferences, [key]: event.target.checked })} /> {label}</label>
+          ))}
+          <button className="billing-button" type="button" onClick={savePreferences} disabled={saving}>{saving ? 'Saving…' : 'Save preferences'}</button>
+        </section>
+        <section className="card portal-section">
+          <p className="panel-kicker">BILLING</p>
+          <h2>Payment activity</h2>
+          <p className="billing-total">Total paid: {payments.length ? `${(payments.reduce((total, payment) => total + Number(payment.amount || 0), 0) / 100).toFixed(2)} ${String(payments[0].currency || 'usd').toUpperCase()}` : '0.00 USD'}</p>
+          {payments.length ? <ul className="activity-list">{payments.map((payment) => <li key={payment.id}><strong>{payment.paid ? 'Paid' : payment.status || 'Payment'}</strong><span>{(payment.amount / 100).toFixed(2)} {String(payment.currency).toUpperCase()}</span>{payment.url ? <a href={payment.url} target="_blank" rel="noreferrer">Receipt</a> : null}</li>)}</ul> : <p>No payment activity is available yet.</p>}
+          <button className="billing-button danger-button" type="button" onClick={cancelSubscription} disabled={canceling}>{canceling ? 'Canceling…' : 'Cancel subscription'}</button>
+        </section>
+      </div>
+      <section className="card portal-section"><p className="panel-kicker">EMAIL-FIRST SUPPORT</p><h2>Your email is the support inbox</h2><p>We will communicate with you by email. Reply to our messages to ask about campaigns, leads, billing, or your account. Your conversation record is retained securely for our support agent.</p></section>
+      {message && <p className="signup-status" role="status">{message}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   )
 }
 
