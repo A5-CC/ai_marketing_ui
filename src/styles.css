@@ -197,6 +197,50 @@ body {
 .billing-button:hover { background: #444; }
 .billing-button:disabled { opacity: .5; cursor: not-allowed; }
 
+.signup-payment-note {
+  margin: -4px 0 0;
+  padding: 14px 16px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #202020;
+  color: #ddd;
+}
+
+.billing-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .62);
+}
+
+.billing-dialog {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 34px 28px 26px;
+  border: 1px solid #555;
+  border-radius: 10px;
+  background: #151515;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .5);
+}
+
+.billing-dialog h2 { margin: 4px 0 10px; }
+.billing-dialog p:not(.panel-kicker) { color: #ddd; }
+.billing-dialog-action { margin-top: 8px; }
+.billing-dialog .text-button { display: block; margin: 16px auto 0; }
+.billing-dialog-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  color: #ddd;
+  font-size: 24px;
+  cursor: pointer;
+}
+
 .site-header,
 .page > :not(.site-header):not(.remas-intro):not(.signup-page):not(.remas-login-screen) {
   filter: grayscale(1);

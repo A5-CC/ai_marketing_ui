@@ -381,6 +381,7 @@ function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
               <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required /></label>
               <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} required /></label>
               <p className="signup-status">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+              <p className="signup-payment-note"><strong>Payment comes next.</strong> After you verify your email and sign in, we will open a secure Stripe Checkout page where you can enter your card details.</p>
             </>}
             {storageWarning && <p className="signup-status" role="alert">{storageWarning}</p>}
             {status && <p className="signup-status" role="alert">{status}</p>}
@@ -491,6 +492,7 @@ function PortalAccess({ onEdit }) {
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState('')
   const [profilePending, setProfilePending] = useState(() => Boolean(readDraft()))
+  const [paymentPromptOpen, setPaymentPromptOpen] = useState(false)
   const requestId = useRef(0)
 
   async function checkStatus() {
@@ -517,6 +519,10 @@ function PortalAccess({ onEdit }) {
       document.removeEventListener('visibilitychange', onReturn)
     }
   }, [])
+
+  useEffect(() => {
+    if (status?.active === false && !profilePending) setPaymentPromptOpen(true)
+  }, [status, profilePending])
 
   async function openBilling(kind) {
     setActionError('')
@@ -551,6 +557,20 @@ function PortalAccess({ onEdit }) {
           {status?.has_customer && <button className="billing-button" type="button" onClick={() => openBilling('portal')} disabled={Boolean(busy) || profilePending}>{busy === 'portal' ? 'Opening…' : 'Manage billing'}</button>}
         </div>
       </section>
+      {paymentPromptOpen && status?.active === false ? (
+        <div className="billing-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPaymentPromptOpen(false) }}>
+          <section className="billing-dialog" role="dialog" aria-modal="true" aria-labelledby="billing-dialog-title">
+            <button type="button" className="billing-dialog-close" aria-label="Close secure payment dialog" onClick={() => setPaymentPromptOpen(false)}>×</button>
+            <p className="panel-kicker">SECURE PAYMENT SETUP</p>
+            <h2 id="billing-dialog-title">Add your card to activate access</h2>
+            <p>You are almost finished. Stripe will open a secure checkout page for your card details. We never see or store your full card number.</p>
+            <button className="billing-button billing-dialog-action" type="button" onClick={() => { setPaymentPromptOpen(false); openBilling('checkout') }} disabled={Boolean(busy) || profilePending}>
+              {busy === 'checkout' ? 'Opening secure card setup…' : 'Continue to secure card entry'}
+            </button>
+            <button className="text-button" type="button" onClick={() => setPaymentPromptOpen(false)}>I’ll do this later</button>
+          </section>
+        </div>
+      ) : null}
       {status?.active === true && <CustomerInbox />}
       {status?.active === true && <PortalDashboard />}
     </>
