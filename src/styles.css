@@ -219,6 +219,15 @@ body {
 
 .billing-panel h2 { margin: 4px 0 8px; }
 .billing-panel p, .profile-notice p { color: #ddd; }
+.card-on-file {
+  width: min(420px, 100%);
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #202020;
+}
+.card-on-file p { margin: 6px 0 12px; }
 .billing-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .billing-button {
   padding: 10px 14px;

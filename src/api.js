@@ -165,6 +165,7 @@ export const api = {
       body: JSON.stringify(payload)
     }),
   billingStatus: () => request('/api/v1/billing/status'),
+  paymentMethod: () => request('/api/v1/billing/payment-method'),
   checkout: () => request('/api/v1/billing/checkout', { method: 'POST' }),
   billingPortal: () => request('/api/v1/billing/portal', { method: 'POST' }),
   paymentActivity: () => request('/api/v1/billing/activity'),

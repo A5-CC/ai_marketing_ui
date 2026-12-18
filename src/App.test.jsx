@@ -12,6 +12,7 @@ const mockApi = vi.hoisted(() => ({
   resendConfirmation: vi.fn(), login: vi.fn(), completeNewPassword: vi.fn(),
   forgotPassword: vi.fn(), confirmPasswordReset: vi.fn(), saveProfile: vi.fn(),
   billingStatus: vi.fn(), checkout: vi.fn(), billingPortal: vi.fn(), logout: vi.fn(),
+  paymentMethod: vi.fn(),
   getIdeas: vi.fn(), getIdeaById: vi.fn(), searchMarket: vi.fn()
 }))
 vi.mock('./api', () => ({ api: mockApi }))
@@ -24,6 +25,7 @@ beforeEach(() => {
   mockApi.getToken.mockReturnValue('')
   mockApi.getEmail.mockReturnValue('owner@example.com')
   mockApi.billingStatus.mockResolvedValue({ active: false, has_customer: false })
+  mockApi.paymentMethod.mockResolvedValue({ has_card: false })
   mockApi.getIdeas.mockResolvedValue([])
   mockApi.saveProfile.mockResolvedValue({ saved: true })
 })

@@ -503,6 +503,7 @@ function PortalAccess({ onEdit }) {
   const [busy, setBusy] = useState('')
   const [profilePending, setProfilePending] = useState(() => Boolean(readDraft()))
   const [paymentPromptOpen, setPaymentPromptOpen] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState(null)
   const requestId = useRef(0)
 
   async function checkStatus() {
@@ -513,6 +514,16 @@ function PortalAccess({ onEdit }) {
       const result = await api.billingStatus()
       if (typeof result.active !== 'boolean' || typeof result.has_customer !== 'boolean') throw new Error('The billing status response is invalid.')
       if (id === requestId.current) setStatus(result)
+      if (id === requestId.current && result.has_customer && api.paymentMethod) {
+        try {
+          const method = await api.paymentMethod()
+          if (id === requestId.current) setPaymentMethod(method)
+        } catch {
+          if (id === requestId.current) setPaymentMethod({ has_card: null })
+        }
+      } else if (id === requestId.current) {
+        setPaymentMethod({ has_card: false })
+      }
     } catch (err) {
       if (id === requestId.current) setError(`Unable to verify billing status: ${err.message || 'Network error'}. Check the billing service configuration or try again. If your session expired, log out and sign in again.`)
     }
@@ -560,6 +571,15 @@ function PortalAccess({ onEdit }) {
           {error && <p role="alert">{error}</p>}
           {actionError && <p role="alert">{actionError}</p>}
           {profilePending && <p>Save your pending business details before opening Checkout or the billing portal so they are not lost on redirect.</p>}
+          {status?.has_customer ? (
+            <div className="card-on-file" aria-live="polite">
+              <strong>Card on file</strong>
+              {paymentMethod?.has_card ? (
+                <p>{String(paymentMethod.brand).replace(/^./, (letter) => letter.toUpperCase())} ending in {paymentMethod.last4} · Expires {String(paymentMethod.exp_month).padStart(2, '0')}/{paymentMethod.exp_year}</p>
+              ) : paymentMethod?.has_card === false ? <p>No card on file yet.</p> : <p>Card details unavailable. Use the billing portal to view or update your card.</p>}
+              <button className="billing-button" type="button" onClick={() => openBilling('portal')} disabled={Boolean(busy) || profilePending}>{busy === 'portal' ? 'Opening…' : paymentMethod?.has_card ? 'Change card' : 'Add card'}</button>
+            </div>
+          ) : null}
         </div>
         <div className="billing-actions">
           <button className="billing-button" type="button" onClick={checkStatus} disabled={Boolean(busy)}>Refresh status</button>
