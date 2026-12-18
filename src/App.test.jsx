@@ -92,6 +92,16 @@ describe('billing gate', () => {
     expect(await screen.findByText('Client Ideas')).toBeTruthy()
   })
 
+  it('allows an administrative company account without a card', async () => {
+    mockApi.billingStatus.mockResolvedValue({ active: true, has_customer: false, admin: true })
+    mockApi.getIdeas.mockResolvedValue([])
+    render(<App />)
+    expect(await screen.findByText(/Administrative access is enabled/)).toBeTruthy()
+    expect(screen.queryByText('Add card securely')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('Client Ideas')).toBeTruthy()
+  })
+
   it('fails closed on errors and invalid status, and allows retry', async () => {
     const user = userEvent.setup()
     mockApi.billingStatus.mockRejectedValueOnce(new Error('Billing service temporarily unavailable'))

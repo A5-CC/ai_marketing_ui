@@ -391,7 +391,7 @@ function SignupPage({ onBack, onVerify, onLogin, isAuthed, onResume }) {
               <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required /></label>
               <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} required /></label>
               <p className="signup-status">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
-              <p className="signup-payment-note"><strong>Payment comes next.</strong> After you verify your email and sign in, we will open a secure Stripe Checkout page where you can enter your card details.</p>
+              <p className="signup-payment-note">After you verify your email and sign in, we will open a secure Stripe Checkout page where you can enter your card details.</p>
             </>}
             {storageWarning && <p className="signup-status" role="alert">{storageWarning}</p>}
             {status && <p className="signup-status" role="alert">{status}</p>}
@@ -566,8 +566,9 @@ function PortalAccess({ onEdit }) {
         <div>
           <p className="panel-kicker">SUBSCRIPTION</p>
           <h2>{status ? (status.active ? 'Subscription active' : 'Subscription inactive') : error ? 'Billing status unavailable' : 'Checking billing status…'}</h2>
+          {status?.admin ? <p>Administrative access is enabled for your verified company account. No card is required.</p> : null}
           {status && !status.active && <p>Access requires an active subscription. If you just returned from Checkout or canceled it, check your status again or retry Checkout. Payment is confirmed only when billing reports it active.</p>}
-          {status?.active && <p>Your subscription is active. Manage your subscription in the billing portal.</p>}
+          {status?.active && !status?.admin && <p>Your subscription is active. Manage your subscription in the billing portal.</p>}
           {error && <p role="alert">{error}</p>}
           {actionError && <p role="alert">{actionError}</p>}
           {profilePending && <p>Save your pending business details before opening Checkout or the billing portal so they are not lost on redirect.</p>}
@@ -601,7 +602,7 @@ function PortalAccess({ onEdit }) {
           </section>
         </div>
       ) : null}
-      {status?.active === true && <CustomerInbox />}
+      {status?.active === true && !status?.admin && <CustomerInbox />}
       {status?.active === true && <PortalDashboard />}
     </>
   )
