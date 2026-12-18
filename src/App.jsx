@@ -496,6 +496,77 @@ function ProfileSync({ onEdit, onPendingChange }) {
   )
 }
 
+function AdminMarketingWorkspace() {
+  const [products, setProducts] = useState([])
+  const [campaigns, setCampaigns] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [provider, setProvider] = useState('google')
+  const [headline, setHeadline] = useState('Build demand for this digital product')
+  const [primaryText, setPrimaryText] = useState('Discover a focused digital product built around a validated market opportunity.')
+  const [budget, setBudget] = useState('0')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function load() {
+    setBusy(true)
+    setError('')
+    try {
+      const [nextProducts, nextCampaigns] = await Promise.all([api.adminProducts(), api.adminCampaigns()])
+      setProducts(nextProducts)
+      setCampaigns(nextCampaigns)
+      setSelected((current) => current || nextProducts[0] || null)
+    } catch (err) { setError(err.message || 'Unable to load the admin marketing workspace.') }
+    finally { setBusy(false) }
+  }
+
+  useEffect(() => { load() }, [])
+
+  async function syncProducts() {
+    setBusy(true)
+    setError('')
+    try {
+      const nextProducts = await api.syncAdminProducts()
+      setProducts(nextProducts)
+      setSelected(nextProducts[0] || null)
+    } catch (err) { setError(err.message || 'Unable to sync mined product opportunities.') }
+    finally { setBusy(false) }
+  }
+
+  async function createCampaign() {
+    if (!selected) return
+    setBusy(true)
+    setError('')
+    try {
+      const campaign = await api.createAdminCampaign(selected.id, { provider, headline, primary_text: primaryText, daily_budget_cents: Math.round(Number(budget || 0) * 100), audience: '', objective: 'conversions', call_to_action: 'Learn more' })
+      setCampaigns((current) => [campaign, ...current])
+    } catch (err) { setError(err.message || 'Unable to save the campaign draft.') }
+    finally { setBusy(false) }
+  }
+
+  async function updateCampaign(campaign, action) {
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await (action === 'launch' ? api.launchAdminCampaign(campaign.id) : api.stopAdminCampaign(campaign.id))
+      setCampaigns((current) => current.map((item) => item.id === updated.id ? updated : item))
+    } catch (err) { setError(err.message || `Unable to ${action} campaign.`) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <section className="card admin-marketing-workspace" aria-label="Admin product marketing workspace">
+      <div className="panel-head"><div><p className="panel-kicker">ADMIN PRODUCT LAB</p><h2>Products and ad campaigns</h2></div><button className="billing-button" type="button" onClick={syncProducts} disabled={busy}>{busy ? 'Working…' : 'Sync mined products'}</button></div>
+      <p>Review RAG and analytics opportunities, prepare Google or Meta ad drafts, and launch only after provider credentials are configured.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="admin-marketing-grid">
+        <div><h3>Potential digital products</h3>{products.length ? <div className="admin-product-list">{products.map((product) => <button type="button" className={selected?.id === product.id ? 'admin-product selected' : 'admin-product'} key={product.id} onClick={() => setSelected(product)}><strong>{product.title}</strong><span>{product.category} · Opportunity {product.opportunity_score}</span></button>)}</div> : <p>No saved products yet. Sync the mined opportunities to create the admin S3 catalog.</p>}</div>
+        <div className="admin-ad-editor"><h3>Ad review</h3>{selected ? <><p><strong>{selected.title}</strong></p><label>Channel<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="google">Google Ads</option><option value="meta">Instagram / Facebook (Meta)</option></select></label><label>Headline<input value={headline} onChange={(event) => setHeadline(event.target.value)} maxLength={100} /></label><label>Primary text<textarea value={primaryText} onChange={(event) => setPrimaryText(event.target.value)} rows={4} maxLength={2000} /></label><label>Daily budget (USD)<input type="number" min="0" step="0.01" value={budget} onChange={(event) => setBudget(event.target.value)} /></label><div className="ad-preview"><span>{provider === 'meta' ? 'Instagram / Facebook preview' : 'Google preview'}</span><strong>{headline}</strong><p>{primaryText}</p><button type="button">Learn more</button></div><button className="billing-button" type="button" onClick={createCampaign} disabled={busy}>Save campaign draft</button></> : <p>Select a product to review an ad.</p>}</div>
+      </div>
+      <div className="admin-campaigns"><h3>Campaigns</h3>{campaigns.length ? campaigns.map((campaign) => <div className="admin-campaign-row" key={campaign.id}><span><strong>{campaign.provider === 'meta' ? 'Meta' : 'Google'} · {campaign.headline}</strong><small>Status: {campaign.status} · Spend: ${(Number(campaign.spend_cents || 0) / 100).toFixed(2)} · Impressions: {campaign.impressions || 0} · Clicks: {campaign.clicks || 0}</small></span><span>{campaign.status === 'draft' ? <button className="billing-button" type="button" onClick={() => updateCampaign(campaign, 'launch')} disabled={busy}>Launch</button> : null}{campaign.status !== 'stopped' ? <button className="billing-button danger-button" type="button" onClick={() => updateCampaign(campaign, 'stop')} disabled={busy}>Stop</button> : null}</span></div>) : <p>No campaign drafts yet.</p>}</div>
+    </section>
+  )
+}
+
 function PortalAccess({ onEdit }) {
   const [status, setStatus] = useState(null)
   const [error, setError] = useState('')
@@ -562,6 +633,7 @@ function PortalAccess({ onEdit }) {
   return (
     <>
       <ProfileSync onEdit={onEdit} onPendingChange={setProfilePending} />
+      {status?.admin === true ? <AdminMarketingWorkspace /> : null}
       <section className="card billing-panel" aria-live="polite">
         <div>
           <p className="panel-kicker">SUBSCRIPTION</p>

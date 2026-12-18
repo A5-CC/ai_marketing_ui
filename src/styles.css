@@ -240,6 +240,27 @@ body {
 .billing-button:hover { background: #444; }
 .billing-button:disabled { opacity: .5; cursor: not-allowed; }
 
+.admin-marketing-workspace { margin: 0 0 20px; padding: 24px; }
+.admin-marketing-workspace h2, .admin-marketing-workspace h3 { margin-top: 0; }
+.admin-marketing-grid { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(300px, 1.2fr); gap: 24px; }
+.admin-product-list { display: grid; gap: 8px; }
+.admin-product { display: grid; gap: 4px; padding: 12px; border: 1px solid #555; border-radius: 6px; background: #101010; color: #eee; text-align: left; cursor: pointer; }
+.admin-product.selected { border-color: #eee; background: #292929; }
+.admin-product span, .admin-campaign-row small { color: #aaa; font-size: 12px; }
+.admin-ad-editor { display: grid; gap: 10px; }
+.admin-ad-editor label { display: grid; gap: 5px; color: #ddd; font-size: 13px; }
+.admin-ad-editor input, .admin-ad-editor textarea, .admin-ad-editor select { width: 100%; padding: 9px; border: 1px solid #666; border-radius: 5px; background: #fff; color: #111; }
+.ad-preview { display: grid; gap: 5px; padding: 16px; border: 1px dashed #777; border-radius: 6px; background: #f8f8f8; color: #161616; }
+.ad-preview span { color: #666; font-size: 12px; }
+.ad-preview strong { font-size: 17px; }
+.ad-preview p { margin: 0; color: #444; }
+.ad-preview button { justify-self: start; border: 0; border-radius: 4px; padding: 7px 10px; background: #2457d6; color: white; }
+.admin-campaigns { margin-top: 24px; }
+.admin-campaign-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #444; }
+.admin-campaign-row span:first-child { display: grid; gap: 4px; }
+.admin-campaign-row span:last-child { display: flex; gap: 8px; }
+@media (max-width: 760px) { .admin-marketing-grid { grid-template-columns: 1fr; } .admin-campaign-row { align-items: flex-start; flex-direction: column; } }
+
 .signup-payment-note {
   margin: -4px 0 0;
   padding: 14px 16px;
