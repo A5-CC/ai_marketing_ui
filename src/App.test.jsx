@@ -12,7 +12,7 @@ const mockApi = vi.hoisted(() => ({
   resendConfirmation: vi.fn(), login: vi.fn(), completeNewPassword: vi.fn(),
   forgotPassword: vi.fn(), confirmPasswordReset: vi.fn(), saveProfile: vi.fn(),
   billingStatus: vi.fn(), checkout: vi.fn(), billingPortal: vi.fn(), logout: vi.fn(),
-  paymentMethod: vi.fn(),
+  paymentMethod: vi.fn(), adminProducts: vi.fn(), adminCampaigns: vi.fn(),
   getIdeas: vi.fn(), getIdeaById: vi.fn(), searchMarket: vi.fn()
 }))
 vi.mock('./api', () => ({ api: mockApi }))
@@ -27,6 +27,8 @@ beforeEach(() => {
   mockApi.billingStatus.mockResolvedValue({ active: false, has_customer: false })
   mockApi.paymentMethod.mockResolvedValue({ has_card: false })
   mockApi.getIdeas.mockResolvedValue([])
+  mockApi.adminProducts.mockResolvedValue([])
+  mockApi.adminCampaigns.mockResolvedValue([])
   mockApi.saveProfile.mockResolvedValue({ saved: true })
 })
 afterEach(cleanup)
@@ -100,6 +102,15 @@ describe('billing gate', () => {
     expect(screen.queryByText('Add card securely')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByText('Client Ideas')).toBeTruthy()
+  })
+
+  it('shows admin products even when campaign storage is unavailable', async () => {
+    mockApi.billingStatus.mockResolvedValue({ active: true, has_customer: false, admin: true })
+    mockApi.adminProducts.mockResolvedValue([{ id: 'p1', title: 'AI Resume Pack', category: 'Career', opportunity_score: 92 }])
+    mockApi.adminCampaigns.mockRejectedValue(new Error('Campaign storage is unavailable.'))
+    render(<App />)
+    expect(await screen.findByRole('button', { name: /AI Resume Pack/ })).toBeTruthy()
+    expect(screen.getByText('Campaign storage is unavailable.')).toBeTruthy()
   })
 
   it('fails closed on errors and invalid status, and allows retry', async () => {

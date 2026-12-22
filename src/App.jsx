@@ -511,10 +511,15 @@ function AdminMarketingWorkspace() {
     setBusy(true)
     setError('')
     try {
-      const [nextProducts, nextCampaigns] = await Promise.all([api.adminProducts(), api.adminCampaigns()])
-      setProducts(nextProducts)
-      setCampaigns(nextCampaigns)
-      setSelected((current) => current || nextProducts[0] || null)
+      // Load independently so a campaign storage failure never hides the products.
+      const [productResult, campaignResult] = await Promise.allSettled([api.adminProducts(), api.adminCampaigns()])
+      if (productResult.status === 'fulfilled') {
+        setProducts(productResult.value)
+        setSelected((current) => current || productResult.value[0] || null)
+      }
+      if (campaignResult.status === 'fulfilled') setCampaigns(campaignResult.value)
+      const failure = [productResult, campaignResult].find((result) => result.status === 'rejected')
+      if (failure) throw failure.reason
     } catch (err) { setError(err.message || 'Unable to load the admin marketing workspace.') }
     finally { setBusy(false) }
   }

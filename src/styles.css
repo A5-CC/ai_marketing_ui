@@ -1,8 +1,6 @@
 :root {
   color-scheme: dark;
-  --bg: #0b0b0b;
   --panel: #151515;
-  --panel2: #1d1d1d;
   --accent: #c9c9c9;
   --accent2: #e4e4e4;
   --text: #f0f0f0;
@@ -19,11 +17,21 @@
 body {
   margin: 0;
   font: 15px/1.5 'Roboto', sans-serif;
-  background:
-    radial-gradient(ellipse at 15% -10%, #202020 0, transparent 42%),
-    radial-gradient(ellipse at 85% -20%, #242424 0, transparent 40%),
-    var(--bg);
   color: var(--text);
+}
+
+html {
+  background: #000;
+}
+
+/* One viewport-sized fade that stays put, so it never tiles on long pages. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #2a2a2a, #000);
+  pointer-events: none;
 }
 
 .page {
@@ -621,7 +629,7 @@ body {
 .access-intro,
 .access-card,
 .auth-card {
-  background: linear-gradient(145deg, #171717, #111);
+  background: var(--panel);
   border: 1px solid #343434;
   border-radius: 16px;
   padding: 26px;
@@ -931,7 +939,7 @@ body {
 }
 
 .card {
-  background: linear-gradient(180deg, var(--panel), var(--panel2));
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 16px;
