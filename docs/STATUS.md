@@ -13,6 +13,8 @@ prices, formulas, AWS details, security gaps and customer names out of it.
 | Loads the account, finishes sign-up, picks the customer or staff portal | `src/portal/Portal.jsx` |
 | Customer: products and services, the first one from sign-up; add and change them (R3.7, R4.7) | `src/portal/Offerings.jsx` |
 | Customer: leads and charges, accept a price for each product or service, business details, emails and password, card, stop or close | `src/portal/CustomerPortal.jsx` |
+| One lead with its cost, the same for customers and staff; the email about a lead leaves the cost out (R5.14) | `src/portal/LeadRecord.jsx` |
+| Whether a product or service is active, waiting for a price, waiting for an answer, or declined (R9.5) | `src/portal/ProductStatus.jsx` |
 | Staff: digital products with sale price, ad spend limit and ad drafts | `src/portal/ProductWorkspace.jsx` |
 | Staff: every customer with their details; for each product or service the lead price, its one form, its ads and target area, what is missing before the ads can start, ad spend, review, leads (R5.9 to R5.12, R9.4) | `src/portal/StaffPortal.jsx`, `src/portal/OfferingAds.jsx`, `src/portal/LeadPrice.jsx` |
 | Staff: ad analytics, spend and engagement overall, by day, by product or service and by ad (R5.13) | `src/portal/Analytics.jsx`, `src/portal/DailyBars.jsx` |
@@ -27,6 +29,7 @@ prices, formulas, AWS details, security gaps and customer names out of it.
 - Card numbers go straight to Stripe. This app only ever holds Stripe's reference, the brand and the last four digits.
 - The details and card given at sign-up wait in the browser for up to a day, in any tab, until the first login, and are only ever sent to the account with the same email.
 - What customers call "products and services" is called an "offering" in the code, to keep it apart from Atom 5's own digital products.
+- A product or service is "active" once its customer has accepted a price, by replying yes to our email or in the portal. The server decides this; the portal only shows it.
 - The product or service link a customer gives is information for the AI. The ads link to our form, not to that page.
 - The server decides who is staff. The check in `src/onboarding.js` only hides the card box for company emails.
 - Dialogs render on `document.body`, because the grayscale filter on the page breaks fixed positioning.

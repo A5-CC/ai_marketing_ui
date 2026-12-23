@@ -3,11 +3,13 @@ import { api } from '../api'
 import { OfferingFields } from '../BusinessFields'
 import { money } from '../money'
 import { offeringFrom } from '../onboarding'
+import ProductStatus from './ProductStatus'
 import { useAction } from './useAction'
 
-function priceLine({ agreed_cents: agreed, offered_cents: offered, currency }) {
+function priceLine({ agreed_cents: agreed, offered_cents: offered, declined, currency }) {
   if (agreed) return `You pay ${money(agreed, currency)} per lead.`
-  return offered ? `Your price is ${money(offered, currency)} per lead. Accept it above to start.` : 'We will send you a price per lead. Nothing is charged until you accept it.'
+  if (declined) return `You said no to ${money(offered, currency)} per lead. We will get back to you about the price.`
+  return offered ? `Your price is ${money(offered, currency)} per lead. Accept it above, or reply yes to our email, to start.` : 'We will email you a price per lead. Nothing is charged until you accept it.'
 }
 
 function OfferingForm({ start, onSave, onCancel }) {
@@ -41,6 +43,7 @@ export default function Offerings({ account, onChange }) {
           ) : (
             <>
               <div className="record-head"><h2>{offering.name}</h2><button className="outline-button" type="button" onClick={() => setEditing(offering.id)}>Change</button></div>
+              <p><ProductStatus price={offering.price} service={account.service} /></p>
               <p>{priceLine(offering.price)}</p>
               <dl className="signup-details">
                 <div><dt>What you offer</dt><dd>{offering.description}</dd></div>
@@ -59,7 +62,7 @@ export default function Offerings({ account, onChange }) {
             onCancel={() => setEditing('')} onSave={async (values) => update(await api.addOffering(values))} />
         ) : (
           <>
-            <p>Each one gets its own form and its own price per lead. We send you the price first, and nothing is charged until you accept it.</p>
+            <p>Each one gets its own form and its own price per lead. We email you the price first, and nothing is charged until you accept it.</p>
             <button className="solid-button" type="button" onClick={() => setEditing('new')}>Add a product or service</button>
           </>
         )}

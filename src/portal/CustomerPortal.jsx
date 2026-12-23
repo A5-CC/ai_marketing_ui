@@ -5,6 +5,7 @@ import CardDialog, { cardEntryEnabled, StripeMark } from '../CardEntry'
 import Dialog from '../Dialog'
 import { money, shortDate } from '../money'
 import { businessFrom, passwordError, readDraft, sameEmail, signupFrom } from '../onboarding'
+import LeadRecord from './LeadRecord'
 import Offerings from './Offerings'
 import { storeCard } from './storeCard'
 import { useAction } from './useAction'
@@ -16,13 +17,14 @@ const CHARGE_STATUS = { succeeded: 'Paid', failed: 'Not paid', pending: 'Process
 const PREFERENCES = [['product_updates', 'Product updates'], ['campaign_reports', 'Campaign reports'], ['lead_alerts', 'Lead reminders'], ['billing_updates', 'Billing updates']]
 
 function PriceOffer({ offering, account, onChange }) {
-  const { offered_cents: offered, agreed_cents: agreed, currency } = offering.price
+  const { offered_cents: offered, agreed_cents: agreed, declined, currency } = offering.price
   const { busy, run, message } = useAction()
   if (!offered) return null
   return (
     <section className="card highlight" aria-label={`Price per lead for ${offering.name}`}>
       <h2>{offering.name}: {money(offered, currency)} per lead</h2>
-      <p>{agreed ? `You pay ${money(agreed, currency)} now, and that stays the same until you accept.` : 'We start finding you leads once you accept. Nothing is charged before then.'} After you accept, we charge your card this amount each time we send you a lead.</p>
+      <p>{declined && 'You said no to this price. If you change your mind, you can still accept it. '}{agreed ? `You pay ${money(agreed, currency)} now, and that stays the same until you accept.` : 'We start finding you leads once you accept. Nothing is charged before then.'} After you accept, we charge your card this amount each time we send you a lead.</p>
+      {!declined && <p>You can also reply yes or no to the email we sent you about it.</p>}
       {message}
       <button className="solid-button" type="button" disabled={busy} onClick={() => run(async () => onChange({ ...account, ...await api.acceptPrice(offering.id, offered) }))}>Accept {money(offered, currency)} per lead</button>
     </section>
@@ -36,20 +38,14 @@ function Leads({ offerings }) {
 
   if (!data) return message || <p className="loading" role="status">Loading your leads…</p>
   const { leads, charges } = data
+  const chargeFor = Object.fromEntries(charges.items.map((item) => [item.lead_id, item]))
   const summaries = Object.fromEntries(leads.map((lead) => [lead.id, lead.contact?.name || lead.summary]))
   return (
     <>
       <section className="card">
         <h2>Your leads</h2>
         {!leads.length && <p>No leads yet. We will email you as soon as someone matches what you offer.</p>}
-        {leads.map((lead) => (
-          <article className="record" key={lead.id}>
-            <div className="record-head"><strong>{lead.contact?.name || LEAD_STATUS[lead.status]}</strong><span>{lead.offering} · {shortDate(lead.date)}</span></div>
-            <p>{lead.summary}</p>
-            {lead.contact && <p><a href={`mailto:${lead.contact.email}`}>{lead.contact.email}</a>{lead.contact.phone && <> · <a href={`tel:${lead.contact.phone}`}>{lead.contact.phone}</a></>}</p>}
-            {lead.answers && <details><summary>What they told us</summary><dl>{lead.answers.map((item) => <div key={item.question}><dt>{item.question}</dt><dd>{item.answer.join(', ') || 'No answer'}</dd></div>)}</dl></details>}
-          </article>
-        ))}
+        {leads.map((lead) => <LeadRecord key={lead.id} {...lead} status={LEAD_STATUS[lead.status]} note={lead.offering} charge={chargeFor[lead.id]} />)}
       </section>
       <section className="card">
         <h2>Charges</h2>

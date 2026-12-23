@@ -66,7 +66,12 @@ export default function LeadPrice({ customer, offering, rates, onReload }) {
   function sendPrice(event) {
     event.preventDefault()
     if (!window.confirm(`Email ${customer.business_name} a price of ${money(toCents(amount))} per lead for ${offering.name}?`)) return
-    run(async () => { await api.setLeadPrice(customer.id, offering.id, toCents(amount)); setAmount(''); await onReload() }, 'Price sent.')
+    run(async () => {
+      const { emailed } = await api.setLeadPrice(customer.id, offering.id, toCents(amount))
+      setAmount('')
+      await onReload()
+      if (!emailed) throw new Error('The price is saved, but the email could not be sent. The customer can still accept it in their portal.')
+    }, 'Price sent.')
   }
 
   return (
@@ -74,12 +79,13 @@ export default function LeadPrice({ customer, offering, rates, onReload }) {
       <h4>Lead price</h4>
       <p>
         {price.agreed_cents ? <>They pay <strong>{money(price.agreed_cents, price.currency)}</strong> per lead.</> : price.offered_cents ? 'Nothing can be charged yet.' : <strong>No price set yet.</strong>}
-        {price.offered_cents && <> Waiting for them to accept <strong>{money(price.offered_cents, price.currency)}</strong>.</>}
+        {price.offered_cents && <> {price.declined ? 'They said no to' : 'Waiting for them to accept'} <strong>{money(price.offered_cents, price.currency)}</strong>.</>}
       </p>
       <form className="inline-form price-form" onSubmit={sendPrice}>
         <label>Price per lead (USD)<input type="number" min="1" max="5000" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
         <button className="solid-button" type="submit" disabled={busy}>Send price to customer</button>
       </form>
+      <p className="fine-print">We email them this price, and they reply yes or no. A yes makes it active, and you get an email with their answer.</p>
       {message}
       <Calculator customer={customer} offering={offering} rates={rates} onReload={onReload} />
     </>

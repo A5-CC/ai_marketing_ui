@@ -22,7 +22,7 @@ vi.mock('./CardEntry', () => ({
 const BUSINESS = { business_name: 'Acme', website_url: 'https://example.com' }
 const OFFERING = { name: 'Tap repair', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', location: 'Austin, TX', service_reach: '25', limitations: '' }
 const DRAFT = { ...BUSINESS, ...OFFERING, email: 'owner@example.com' }
-const priced = (agreed, offered = null) => ({ id: 'offering_0', ...OFFERING, service_area: 'Within 25 miles of Austin, TX', price: { agreed_cents: agreed, offered_cents: offered, currency: 'usd' } })
+const priced = (agreed, offered = null) => ({ id: 'offering_0', ...OFFERING, service_area: 'Within 25 miles of Austin, TX', price: { agreed_cents: agreed, offered_cents: offered, declined: false, currency: 'usd' } })
 const CUSTOMER = {
   role: 'customer', email: 'owner@example.com', service: 'active', profile: { ...BUSINESS, email: 'owner@example.com', extra_emails: [] },
   preferences: { product_updates: true, campaign_reports: true, lead_alerts: true, billing_updates: true }, offerings: [priced(2500)]
@@ -187,7 +187,8 @@ describe('customer portal', () => {
     await user.type(screen.getByLabelText('Product or service description'), 'New heaters')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(mockApi.addOffering).toHaveBeenCalledWith({ ...OFFERING, name: 'Water heaters', product_url: 'https://example.com/w', description: 'New heaters' })
-    expect(await screen.findByText(/We will send you a price per lead/)).toBeTruthy()
+    expect(await screen.findByText(/We will email you a price per lead/)).toBeTruthy()
+    expect([screen.getByText('Active'), screen.getByText('Waiting for a price')]).toHaveLength(2)
     await user.click(screen.getAllByRole('button', { name: 'Change' })[1])
     const name = screen.getByLabelText('Product or service name')
     await user.clear(name)
@@ -199,12 +200,15 @@ describe('customer portal', () => {
 
   it('shows total charges and hides nothing about each lead', async () => {
     mockApi.leads.mockResolvedValue({
-      leads: [{ id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'delivered', offering: 'Tap repair', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '' }, answers: [] }],
-      charges: { total_cents: 2500, currency: 'usd', items: [{ lead_id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'succeeded', amount_cents: 2500, currency: 'usd' }] }
+      leads: [{ id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'delivered', offering: 'Tap repair', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '' }, answers: [] },
+        { id: 'lead_2', date: '2026-12-21T12:00:00Z', status: 'payment_failed', offering: 'Tap repair', summary: 'Needs a sink' }],
+      charges: { total_cents: 2500, currency: 'usd', items: [{ lead_id: 'lead_2', date: '2026-12-21T12:00:00Z', status: 'failed', amount_cents: 3000, currency: 'usd' }, { lead_id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'succeeded', amount_cents: 2500, currency: 'usd' }] }
     })
     render(<App />)
     expect((await screen.findByText('Total charged')).parentElement.textContent).toContain('$25.00')
     expect(screen.getByRole('cell', { name: 'Lee Buyer' })).toBeTruthy()
+    expect(screen.getByText('Tap repair · Dec 20, 2026 · Cost: $25.00')).toBeTruthy()
+    expect(screen.getByText('Tap repair · Dec 21, 2026 · Cost: $30.00 (not paid yet)')).toBeTruthy()
   })
 
   it('asks the customer to accept a new price and sends exactly the price shown', async () => {
@@ -217,6 +221,14 @@ describe('customer portal', () => {
     expect(mockApi.acceptPrice).toHaveBeenCalledWith('offering_0', 9092)
     expect(await screen.findByText('Tap repair: you pay $90.92 per lead.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Accept/ })).toBeNull()
+  })
+
+  it('lets a customer change their mind after saying no by email', async () => {
+    const said = priced(null, 9092)
+    mockApi.account.mockResolvedValue({ ...CUSTOMER, offerings: [{ ...said, price: { ...said.price, declined: true } }] })
+    render(<App />)
+    expect(await screen.findByText(/You said no to this price/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Accept $90.92 per lead' })).toBeTruthy()
   })
 
   it('closes the account only after typing DELETE, and removes the login last', async () => {
@@ -289,8 +301,11 @@ describe('staff portal', () => {
     const form = { id: 'form_1', data: { status: 'published', version: 2, live_version: 1, heading: 'Need a plumber?' } }
     mockApi.leadMarketRates.mockResolvedValue({ source: 'LocaliQ', source_url: 'https://example.com', checked_on: '2026-12-22', industries: { 'Home and home improvement': 9092 } })
     mockApi.customers.mockResolvedValue([{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', details: { website_url: 'https://ana.test', extra_emails: [] },
-      offerings: [offering('offering_0', 'Emergency plumbing', { form, ads, lead_count: 6, results: { ad_spend_cents: 60000, impressions: 1200, clicks: 80 },
-        launch_steps: [{ step: 'We set the lead price', done: true }], pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: 9000, offered_cents: null, currency: 'usd' } } }), offering('offering_9', 'Water heaters')] }])
+      offerings: [offering('offering_0', 'Emergency plumbing', { form, ads, lead_count: 6, leads: [{ id: 'lead_1', created_at: '2026-12-20T12:00:00Z', charge: { amount_cents: 9000, currency: 'usd', status: 'succeeded' },
+        data: { status: 'delivered', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '555' }, answers: [] } }], results: { ad_spend_cents: 60000, impressions: 1200, clicks: 80 },
+        launch_steps: [{ step: 'We set the lead price', done: true }], pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: 9000, offered_cents: null, currency: 'usd' } } }), offering('offering_9', 'Water heaters'),
+        offering('offering_8', 'Boilers', { pricing: { inputs: null, saved_at: null, result: null, price: { agreed_cents: null, offered_cents: 8000, declined: true, currency: 'usd' } } })] }])
+    mockApi.setLeadPrice.mockResolvedValueOnce({ emailed: true }).mockResolvedValueOnce({ emailed: false })
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
     const first = within(await screen.findByRole('region', { name: 'Emergency plumbing' }))
@@ -302,6 +317,10 @@ describe('staff portal', () => {
     expect(first.getByText('Shown in: 25 miles around Austin, TX')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Waiting for a lead price' }).parentElement.textContent).toContain('Ana Plumbing, Water heaters')
     expect(screen.queryByText('Ana Plumbing, Emergency plumbing')).toBeNull()
+    expect(screen.getByText('Ana Plumbing, Boilers (said no to $80.00)')).toBeTruthy()
+    expect(first.getByText('Active')).toBeTruthy()
+    expect(first.getByText('Paid and sent · Dec 20, 2026 · Cost: $90.00')).toBeTruthy()
+    expect(first.getByRole('link', { name: 'lee@buyer.test' })).toBeTruthy()
     await user.click(first.getByRole('button', { name: 'Publish new version' }))
     expect(mockApi.publishForm).toHaveBeenCalledWith('c1', 'form_1', true)
     expect(second.getByText(/No form yet/)).toBeTruthy()
@@ -309,6 +328,10 @@ describe('staff portal', () => {
     await user.type(second.getByLabelText(/Price per lead/), '95')
     await user.click(second.getByRole('button', { name: 'Send price to customer' }))
     expect(mockApi.setLeadPrice.mock.calls).toEqual([['c1', 'offering_9', 9500]])
+    expect(await second.findByText('Price sent.')).toBeTruthy()
+    await user.type(second.getByLabelText(/Price per lead/), '96')
+    await user.click(second.getByRole('button', { name: 'Send price to customer' }))
+    expect(await second.findByText(/email could not be sent/)).toBeTruthy()
 
     const type = async (label, value) => { const input = first.getByLabelText(label); await user.clear(input); await user.type(input, value) }
     await type(/Spent so far/, '725.50')

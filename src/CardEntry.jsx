@@ -75,7 +75,7 @@ export default function CardDialog({ billingDetails, onCard, onClose, submitLabe
   return (
     <Dialog title="Your card" onClose={onClose}>
       <Elements stripe={getStripe()}><CardForm billingDetails={billingDetails} onCard={onCard} submitLabel={submitLabel} /></Elements>
-      <p className="fine-print">By adding your card, you allow Atom 5 Engineering to charge it for each lead we send you, at the price you accept in the portal, until you stop the service.</p>
+      <p className="fine-print">By adding your card, you allow Atom 5 Engineering to charge it for each lead we send you, at the price you accept, until you stop the service.</p>
       <StripeMark />
     </Dialog>
   )

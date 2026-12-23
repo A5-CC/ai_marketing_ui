@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { shortDate } from '../money'
+import { money, shortDate } from '../money'
 import Analytics from './Analytics'
 import LeadPrice from './LeadPrice'
+import LeadRecord from './LeadRecord'
 import MarketIdeas from './MarketIdeas'
 import { AdResults, OfferingAds, OfferingForm } from './OfferingAds'
+import ProductStatus from './ProductStatus'
 import ProductWorkspace from './ProductWorkspace'
 import { useAction } from './useAction'
 
@@ -29,7 +31,7 @@ function Offering({ customer, offering, rates, onReload }) {
 
   return (
     <section className="offering" aria-label={offering.name}>
-      <h3>{offering.name}</h3>
+      <div className="record-head"><h3>{offering.name}</h3><ProductStatus price={offering.pricing.price} service={customer.service} /></div>
       <Details rows={[
         ['What they offer', offering.description], ['What they cannot or do not do', offering.limitations],
         ['Address or city', offering.location], ['Where they work', offering.service_area],
@@ -60,11 +62,9 @@ function Offering({ customer, offering, rates, onReload }) {
       <h4>Leads</h4>
       {!offering.leads.length && <p>No leads yet.</p>}
       {offering.leads.map((lead) => (
-        <div className="record" key={lead.id}>
-          <div className="record-head"><strong>{lead.data.contact.name}</strong><span>{LEAD_STATUS[lead.data.status]} · {shortDate(lead.created_at)}</span></div>
-          <p>{lead.data.summary}</p>
+        <LeadRecord key={lead.id} {...lead.data} note={LEAD_STATUS[lead.data.status]} date={lead.created_at} charge={lead.charge}>
           {lead.data.status !== 'delivered' && <button className="link-button" type="button" disabled={busy} onClick={() => act(() => api.deliverLead(customer.id, lead.id))}>{lead.data.status === 'paid' ? 'Send email again' : 'Try the charge again'}</button>}
-        </div>
+        </LeadRecord>
       ))}
     </section>
   )
@@ -95,7 +95,8 @@ function CustomerLeads() {
   if (!customers) return message || <p className="loading" role="status">Loading customers…</p>
   if (!customers.length) return <section className="card"><h2>No customers yet</h2><p>Businesses appear here once they sign up and verify their email.</p></section>
   const unpriced = customers.flatMap((customer) => customer.offerings
-    .filter(({ pricing: { price } }) => !price.agreed_cents && !price.offered_cents).map(({ id, name }) => ({ key: `${customer.id}/${id}`, name: `${customer.business_name}, ${name}` })))
+    .filter(({ pricing: { price } }) => !price.agreed_cents && (!price.offered_cents || price.declined))
+    .map(({ id, name, pricing: { price } }) => ({ key: `${customer.id}/${id}`, name: `${customer.business_name}, ${name}${price.declined ? ` (said no to ${money(price.offered_cents, price.currency)})` : ''}` })))
   return (
     <>
       {unpriced.length > 0 && <section className="card highlight"><h2>Waiting for a lead price</h2><ul>{unpriced.map(({ key, name }) => <li key={key}>{name}</li>)}</ul><p className="fine-print">Their ads cannot start until you set the price below and the customer accepts it.</p></section>}

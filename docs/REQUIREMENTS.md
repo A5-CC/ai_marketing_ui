@@ -53,7 +53,7 @@ Each side has its own ad system. Do not mix them.
 - R5.2 The form is made **automatically, by an AI agent**, from what the customer filled in about that product or service, including their limitations and **their location**. The page's HTML is agent-made too.
 - R5.3 The form does **not** describe or market the business. It is a simple, neat, elegant form asking what the person is looking for.
 - R5.4 Each response comes back to our system, and an AI agent decides whether it matches that customer's sign-up information. The agent defines the match criteria.
-- R5.5 A match is a **lead**. On each lead: charge the customer's card, and email them the lead's details.
+- R5.5 A match is a **lead**. On each lead: charge the customer's card, and email them the lead's details (without the cost: see R5.14).
 - R5.6 Something reads the Google campaigns **periodically**, tracks responses, and records it all in S3. A change made directly in Google Ads must show up in our system.
 - R5.7 Forms, pages, criteria, responses, matches, leads and charges are all recorded in S3 in **one standard format**.
 - R5.8 Prompts will be tuned later, so keep them easy to change.
@@ -62,6 +62,7 @@ Each side has its own ad system. Do not mix them.
 - R5.11 **The ads are shown where the customer said they work**: the address or city and the distance they entered for that product or service.
 - R5.12 **STRICT: no ad may start until staff have set the lead price** in the portal. The customer must also have accepted it, so a lead is never charged at a price they did not agree to.
 - R5.13 The portal has **ad analytics for staff**: overall spend and engagement, by product or service and by ad. The same is visible in **Google Analytics**, under the login info@atom5engineering.com.
+- R5.14 The email about a new lead **does not say what the lead cost**. The lead and its cost are listed in the customer's portal, and in the portal of the @atom5engineering.com logins. (Added 2026-12-23.)
 
 ## 6. Digital products (Atom 5 only)
 
@@ -95,3 +96,4 @@ Each side has its own ad system. Do not mix them.
 - R9.2 On the same page, staff set the price the product sells for.
 - R9.3 The leads side has a lead price calculator. How it works is documented in the private repo. Since 2026-12-23 it is only a helper: see R9.4.
 - R9.4 Staff type the lead price in themselves, separately for each customer's product or service. Only @atom5engineering.com logins can see and use this; the customer sees the price they are offered. (Added 2026-12-23.)
+- R9.5 **When staff set a price, the customer gets an email and can simply reply yes or no.** An AI classifier reads the reply. A yes makes that product or service **active**, so we can start selling them leads for it. Accepting in the portal works too. (Added 2026-12-23.)

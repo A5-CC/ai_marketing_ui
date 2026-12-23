@@ -844,6 +844,7 @@ body::before {
 .record dl { margin: 10px 0; display: grid; gap: 10px; }
 .record dt { color: #b5b5b5; font-size: 13px; }
 .record dd { margin: 0; }
+.status-tag, .record-head > .status-tag { display: inline-block; padding: 4px 10px; border: 1px solid #555; border-radius: 20px; color: #fff; font-size: 13px; }
 .breakable { overflow-wrap: anywhere; }
 .total { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 16px; }
 .total strong { font-size: 1.6rem; font-weight: 300; font-variant-numeric: tabular-nums; }
@@ -862,7 +863,7 @@ body::before {
 .field-grid > :is(.full, p) { grid-column: 1 / -1; margin: 0; }
 .field-grid > button { justify-self: start; }
 :is(.inline-form, .field-grid) :is(input, select, textarea) { width: 100%; padding: 10px; border: 1px solid #666; border-radius: 5px; background: #fff; color: #111; font: 400 14px 'Roboto', sans-serif; }
-.calculator { padding: 16px; border: 1px solid #333; border-radius: 8px; }
+.calculator { margin-top: 16px; padding: 16px; border: 1px solid #333; border-radius: 8px; }
 .calculator > summary { cursor: pointer; }
 .calculator > :not(summary) { margin-top: 16px; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; margin: 0; }
