@@ -66,7 +66,7 @@ function Leads({ price }) {
 }
 
 function Business({ account, onChange }) {
-  // Sign-up details that could not be saved are still in this tab, so nobody has to type them twice.
+  // Sign-up details that could not be saved are still in this browser, so nobody has to type them twice.
   const [values, setValues] = useState(() => {
     const draft = readDraft()
     return profileFromDraft(account.profile || (sameEmail(draft?.email, account.email) ? draft : {}))

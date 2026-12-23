@@ -270,7 +270,7 @@ function SignupPage({ onBack, onVerify, onLogin }) {
   function update(changes) {
     const next = { ...formData, ...changes }
     setFormData(next)
-    if (!writeDraft(next)) setStorageWarning('Your business details are kept only while this page remains open because session storage is unavailable. Do not refresh or leave this tab before they are saved.')
+    if (!writeDraft(next)) setStorageWarning('Your business details are kept only while this page remains open because your browser does not allow storage. Do not refresh or leave this tab before they are saved.')
     else setStorageWarning('')
   }
 

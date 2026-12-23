@@ -15,7 +15,7 @@ async function finishSignup(account) {
       clearDraft()
     } catch (err) { problems.push(`Your business details were not saved: ${err.message}`) }
   }
-  if (draft && !sameEmail(draft.email, account.email)) problems.push(`This browser tab holds sign-up details for ${draft.email}. They were not sent to this account.`)
+  if (draft && !sameEmail(draft.email, account.email)) problems.push('This browser holds unfinished sign-up details for a different email. They were not sent to this account.')
   const card = readPendingCard()
   if (card && sameEmail(card.email, account.email)) {
     try {

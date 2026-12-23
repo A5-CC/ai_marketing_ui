@@ -1,6 +1,38 @@
 export const emptyDraft = { email: '', business_name: '', website_url: '', product_url: '', description: '', place_id: '', location: '', service_reach: '', limitations: '' }
 const draftKey = 'dpm_signup_business_draft'
-let memoryDraft = null
+const cardKey = 'dpm_signup_card'
+
+// Kept for this browser, not one tab, so people can confirm their email and log in from a new tab.
+// One day is as long as the emailed code lasts; after that nothing is left behind on a shared computer.
+const KEEP_MS = 24 * 60 * 60 * 1000
+const memory = {}
+
+function load(key) {
+  if (memory[key]) return memory[key]
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(key))
+    if (saved && Date.now() - saved.saved_at < KEEP_MS) return saved.value
+    window.localStorage.removeItem(key)
+  } catch { /* Storage may be unavailable. */ }
+  return null
+}
+
+function store(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify({ saved_at: Date.now(), value }))
+    // A copy in memory would go stale when another tab finishes the sign-up.
+    delete memory[key]
+    return true
+  } catch {
+    memory[key] = value
+    return false
+  }
+}
+
+function forget(key) {
+  delete memory[key]
+  try { window.localStorage.removeItem(key) } catch { /* Already unavailable. */ }
+}
 
 export function passwordError(password, confirmation) {
   if (password !== confirmation) return 'Passwords do not match.'
@@ -11,29 +43,15 @@ export function passwordError(password, confirmation) {
 }
 
 export function readDraft() {
-  if (memoryDraft) return { ...memoryDraft }
-  try {
-    const saved = JSON.parse(window.sessionStorage.getItem(draftKey))
-    if (saved && typeof saved === 'object') {
-      memoryDraft = Object.fromEntries(Object.keys(emptyDraft).map((key) => [key, typeof saved[key] === 'string' ? saved[key] : '']))
-      return { ...memoryDraft }
-    }
-  } catch { /* Storage may be unavailable. */ }
-  return null
+  const saved = load(draftKey)
+  return saved && Object.fromEntries(Object.keys(emptyDraft).map((key) => [key, typeof saved[key] === 'string' ? saved[key] : '']))
 }
 
 export function writeDraft(draft) {
-  memoryDraft = Object.fromEntries(Object.keys(emptyDraft).map((key) => [key, draft[key] || '']))
-  try {
-    window.sessionStorage.setItem(draftKey, JSON.stringify(memoryDraft))
-    return true
-  } catch { return false }
+  return store(draftKey, Object.fromEntries(Object.keys(emptyDraft).map((key) => [key, draft[key] || ''])))
 }
 
-export function clearDraft() {
-  memoryDraft = null
-  try { window.sessionStorage.removeItem(draftKey) } catch { /* Already unavailable. */ }
-}
+export function clearDraft() { forget(draftKey) }
 
 export function profileFromDraft(draft) {
   const { email, ...profile } = { ...emptyDraft, ...draft }
@@ -48,28 +66,15 @@ export function sameEmail(a, b) {
   return Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase())
 }
 
-const cardKey = 'dpm_signup_card'
-let memoryCard = null
-
 // Holds Stripe's reference to the card (pm_...) plus its brand and last four digits, never the number.
 export function readPendingCard() {
-  if (memoryCard) return memoryCard
-  try {
-    const saved = JSON.parse(window.sessionStorage.getItem(cardKey))
-    if (typeof saved?.id === 'string' && typeof saved?.email === 'string') memoryCard = saved
-  } catch { /* Storage may be unavailable. */ }
-  return memoryCard
+  const saved = load(cardKey)
+  return typeof saved?.id === 'string' && typeof saved?.email === 'string' ? saved : null
 }
 
-export function writePendingCard(card) {
-  memoryCard = card
-  try { window.sessionStorage.setItem(cardKey, JSON.stringify(card)) } catch { /* Kept in memory. */ }
-}
+export function writePendingCard(card) { store(cardKey, card) }
 
-export function clearPendingCard() {
-  memoryCard = null
-  try { window.sessionStorage.removeItem(cardKey) } catch { /* Already unavailable. */ }
-}
+export function clearPendingCard() { forget(cardKey) }
 
 // Display only: the server decides who is an administrator from the verified email.
 export function isCompanyEmail(email) {

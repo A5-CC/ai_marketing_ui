@@ -26,6 +26,12 @@ const CUSTOMER = {
 }
 const NO_LEADS = { leads: [], charges: { total_cents: 0, currency: 'usd', items: [] } }
 
+// Node's own localStorage hides the browser one in tests.
+const saved = {}
+Object.defineProperty(window, 'localStorage', { configurable: true, value: {
+  getItem: (key) => saved[key] ?? null, setItem: (key, value) => { saved[key] = value }, removeItem: (key) => { delete saved[key] }
+} })
+
 beforeEach(() => {
   vi.resetAllMocks()
   clearDraft()
@@ -75,7 +81,7 @@ describe('customer onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Use test card' }))
     await user.click(screen.getByRole('button', { name: 'Submit' }))
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeTruthy()
-    expect(JSON.stringify(window.sessionStorage)).not.toContain('ValidPassword1!')
+    expect(JSON.stringify([window.sessionStorage, saved])).not.toContain('ValidPassword1!')
     expect(readDraft()).toMatchObject({ business_name: 'Acme', place_id: 'p1', location: 'Austin, TX', service_reach: '25' })
     expect(readPendingCard()).toEqual({ id: 'pm_test', brand: 'visa', last4: '4242', email: 'owner@example.com' })
     await user.click(screen.getByRole('button', { name: 'Resend verification code' }))
@@ -96,7 +102,7 @@ describe('customer onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Login' }))
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeTruthy()
     expect(screen.getByLabelText('Email address').value).toBe('owner@example.com')
-    expect(JSON.stringify(window.sessionStorage)).not.toContain('ValidPassword1!')
+    expect(JSON.stringify([window.sessionStorage, saved])).not.toContain('ValidPassword1!')
   })
 })
 
@@ -125,6 +131,32 @@ describe('customer portal', () => {
     expect(await screen.findByText(/were not sent to this account/)).toBeTruthy()
     expect(mockApi.saveProfile).not.toHaveBeenCalled()
     expect(mockApi.saveCard).not.toHaveBeenCalled()
+  })
+
+  it('remembers the sign-up in a new tab for a day, and drops it once another tab finishes', async () => {
+    writeDraft({ ...PROFILE, email: 'owner@example.com' })
+    writePendingCard({ id: 'pm_test', email: 'owner@example.com' })
+    window.sessionStorage.clear()
+    vi.resetModules()
+    const newTab = await import('./onboarding')
+    expect([newTab.readDraft().business_name, newTab.readPendingCard().id]).toEqual(['Acme', 'pm_test'])
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 25 * 60 * 60 * 1000)
+    expect([newTab.readDraft(), newTab.readPendingCard()]).toEqual([null, null])
+    vi.restoreAllMocks()
+    writePendingCard({ id: 'pm_test', email: 'owner@example.com' })
+    newTab.clearPendingCard()
+    expect(readPendingCard()).toBeNull()
+  })
+
+  it('tries the card again at the next login when billing was down', async () => {
+    writePendingCard({ id: 'pm_test', email: 'owner@example.com' })
+    mockApi.saveCard.mockRejectedValueOnce(Object.assign(new Error('Billing is temporarily unavailable'), { status: 503 })).mockResolvedValue({ status: 'saved', card: {} })
+    const first = render(<App />)
+    expect(await screen.findByText(/card was not saved: Billing/)).toBeTruthy()
+    first.unmount()
+    render(<App />)
+    await waitFor(() => expect(readPendingCard()).toBeNull())
+    expect(mockApi.saveCard.mock.calls).toEqual([['pm_test'], ['pm_test']])
   })
 
   it('keeps details that could not be saved, ready to send again', async () => {

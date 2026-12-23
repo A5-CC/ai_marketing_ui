@@ -23,7 +23,7 @@ prices, formulas, AWS details, security gaps and customer names out of it.
 ## Decisions
 
 - Card numbers go straight to Stripe. This app only ever holds Stripe's reference, the brand and the last four digits.
-- The details and card given at sign-up wait in the browser tab until the first login, and are only ever sent to the account with the same email.
+- The details and card given at sign-up wait in the browser for up to a day, in any tab, until the first login, and are only ever sent to the account with the same email.
 - The server decides who is staff. The check in `src/onboarding.js` only hides the card box for company emails.
 - Dialogs render on `document.body`, because the grayscale filter on the page breaks fixed positioning.
 
