@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import logo from '../assets/atom5.png'
 import { clearDraft, clearPendingCard, isCompleteDraft, profileFromDraft, readDraft, readPendingCard, sameEmail } from '../onboarding'
 import CustomerPortal, { CUSTOMER_TABS } from './CustomerPortal'
 import StaffPortal, { STAFF_TABS } from './StaffPortal'
@@ -62,7 +61,6 @@ export default function Portal({ onLogOut }) {
   return (
     <>
       <header className="site-header">
-        <img className="site-logo" src={logo} alt="Atom 5" />
         <nav className="site-nav" aria-label="Portal">
           {tabs.map(([key, label]) => <button key={key} type="button" className={key === current ? 'nav-item active' : 'nav-item'} aria-current={key === current ? 'page' : undefined} onClick={() => setTab(key)}>{label}</button>)}
           <button type="button" className="solid-button" onClick={() => onLogOut()}>Log out</button>

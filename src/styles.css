@@ -407,7 +407,7 @@ body::before {
   z-index: 50;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   padding: 20px 32px;
   background: rgba(10, 10, 10, 0.9);
@@ -811,7 +811,6 @@ body::before {
 .form-preview { width: 100%; height: min(70vh, 760px); border: 0; border-radius: 8px; background: #fff; }
 
 /* Portal */
-.site-logo { height: 40px; width: auto; }
 .portal { display: grid; gap: 20px; font-weight: 300; }
 .portal .card { padding: 24px; min-width: 0; }
 .portal .card.narrow { width: min(760px, 100%); }
@@ -859,6 +858,5 @@ body::before {
 
 @media (max-width: 860px) {
   .two-columns { grid-template-columns: minmax(0, 1fr); }
-  .site-logo { height: 30px; }
 }
 .card > .fine-print:not(:last-child) { margin-bottom: 16px; }
