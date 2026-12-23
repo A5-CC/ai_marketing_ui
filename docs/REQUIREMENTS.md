@@ -24,6 +24,7 @@ Each side has its own ad system. Do not mix them.
 - R2.2 The folder has designated subfolders, including one holding **every automated email reply** we sent them.
 - R2.3 Anything that retrieves customer data, including the AI that writes replies, uses **only that customer's folder** and never another customer's.
 - R2.4 Only the email the customer signed up with can talk to us. Extra addresses must be added to that customer's account first (see R4.2).
+- R2.5 **Every email our system sends**, including replies inside a chain, ends with our name, `info@atom5engineering.com`, the link https://www.atom5engineering.com/marketing-portal and the Atom 5 logo.
 
 ## 3. Sign-up
 
@@ -32,6 +33,7 @@ Each side has its own ad system. Do not mix them.
 - R3.3 Sign-up includes a section for the business's **limitations** (what it cannot or will not do), so AI-made forms can ask about them.
 - R3.4 The business location is chosen from a list of real addresses and cities (US). Typed text that was not confirmed is never accepted.
 - R3.5 Staff (verified @atom5engineering.com logins) see **every customer's sign-up details** on the Customer leads page. Everyone else sees **only their own**, on their own account.
+- R3.6 After sign-up, the business gets a **welcome email** by name, from `info@atom5engineering.com`, which it can reply to with questions at any time.
 
 ## 4. Customer account (after login)
 
