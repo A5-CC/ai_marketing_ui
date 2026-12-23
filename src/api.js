@@ -1,12 +1,16 @@
 import {
+  ChangePasswordCommand,
   CognitoIdentityProviderClient,
   ConfirmForgotPasswordCommand,
   ConfirmSignUpCommand,
+  DeleteUserCommand,
   ForgotPasswordCommand,
   InitiateAuthCommand,
   ResendConfirmationCodeCommand,
   RespondToAuthChallengeCommand,
-  SignUpCommand
+  SignUpCommand,
+  UpdateUserAttributesCommand,
+  VerifyUserAttributeCommand
 } from '@aws-sdk/client-cognito-identity-provider'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sutdy7lh5e.execute-api.us-east-2.amazonaws.com'
@@ -27,6 +31,22 @@ try {
   window.localStorage.removeItem(tokenStorageKey)
 } catch {
   // Storage may be disabled or full; authentication still works in memory.
+}
+
+// Cognito's access token lets a signed-in user change their own password and email, or delete their login.
+const accessStorageKey = 'dpm_cognito_access_token'
+let accessToken = ''
+try { accessToken = tokenStorage?.getItem(accessStorageKey) || '' } catch { /* In-memory only. */ }
+
+function setSession(result) {
+  setAuthToken(result.IdToken)
+  accessToken = result.AccessToken || ''
+  try { tokenStorage?.setItem(accessStorageKey, accessToken) } catch { /* In-memory only. */ }
+}
+
+function requireAccessToken() {
+  if (!getAuthToken() || !accessToken) throw new Error('Please log out and log in again first.')
+  return accessToken
 }
 
 let authToken = ''
@@ -92,6 +112,10 @@ async function request(path, options = {}) {
   return res.json()
 }
 
+function send(method, path, body) {
+  return request(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+}
+
 export const api = {
   usesCognito: Boolean(COGNITO_CLIENT_ID),
   signup: (email, password) => {
@@ -125,7 +149,7 @@ export const api = {
 
     const token = result.AuthenticationResult?.IdToken
     if (!token) throw new Error('Sign-in did not return an ID token.')
-    setAuthToken(token)
+    setSession(result.AuthenticationResult)
     return { access_token: token }
   },
   completeNewPassword: async (email, newPassword, session) => {
@@ -137,7 +161,7 @@ export const api = {
     }))
     const token = result.AuthenticationResult?.IdToken
     if (!token) throw new Error('Password was updated but sign-in could not be completed.')
-    setAuthToken(token)
+    setSession(result.AuthenticationResult)
     return { access_token: token }
   },
   forgotPassword: (email) => cognito.send(new ForgotPasswordCommand({
@@ -159,27 +183,44 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ query, max_results: maxResults })
     }),
-  saveProfile: (payload) =>
-    request('/api/v1/customer/profile', {
-      method: 'PUT',
-      body: JSON.stringify(payload)
-    }),
-  billingStatus: () => request('/api/v1/billing/status'),
-  paymentMethod: () => request('/api/v1/billing/payment-method'),
-  checkout: () => request('/api/v1/billing/checkout', { method: 'POST' }),
-  billingPortal: () => request('/api/v1/billing/portal', { method: 'POST' }),
-  paymentActivity: () => request('/api/v1/billing/activity'),
-  cancelSubscription: () => request('/api/v1/billing/cancel', { method: 'POST' }),
+  account: () => request('/api/v1/account'),
+  saveProfile: (profile) => send('PUT', '/api/v1/account/profile', profile),
+  savePreferences: (preferences) => send('PUT', '/api/v1/account/preferences', preferences),
+  requestExtraEmail: (email) => send('POST', '/api/v1/account/emails', { email }),
+  confirmExtraEmail: (email, code) => send('POST', '/api/v1/account/emails/confirm', { email, code }),
+  removeExtraEmail: (email) => send('POST', '/api/v1/account/emails/remove', { email }),
+  discontinue: () => send('POST', '/api/v1/account/discontinue'),
+  resume: () => send('POST', '/api/v1/account/resume'),
+  closeAccount: () => send('POST', '/api/v1/account/close', { confirm: 'DELETE' }),
+  acceptPrice: (cents) => send('POST', '/api/v1/account/price/accept', { amount_cents: cents }),
+  card: () => request('/api/v1/account/card'),
+  saveCard: (paymentMethodId) => send('PUT', '/api/v1/account/card', { payment_method_id: paymentMethodId }),
+  confirmCard: (setupIntentId) => send('POST', '/api/v1/account/card/confirm', { setup_intent_id: setupIntentId }),
+  leads: () => request('/api/v1/account/leads'),
+  changePassword: (current, next) => cognito.send(new ChangePasswordCommand({ AccessToken: requireAccessToken(), PreviousPassword: current, ProposedPassword: next })),
+  changeLoginEmail: (email) => cognito.send(new UpdateUserAttributesCommand({ AccessToken: requireAccessToken(), UserAttributes: [{ Name: 'email', Value: email.trim() }] })),
+  confirmLoginEmail: (code) => cognito.send(new VerifyUserAttributeCommand({ AccessToken: requireAccessToken(), AttributeName: 'email', Code: code.trim() })),
+  deleteLogin: () => cognito.send(new DeleteUserCommand({ AccessToken: requireAccessToken() })),
+  customers: () => request('/api/v1/admin/customers'),
+  leadMarketRates: () => request('/api/v1/admin/lead-market-rates'),
+  saveLeadPricing: (customerId, inputs) => send('PUT', `/api/v1/admin/customers/${customerId}/pricing`, inputs),
+  setLeadPrice: (customerId, cents) => send('POST', `/api/v1/admin/customers/${customerId}/price`, { amount_cents: cents }),
+  createForm: (customerId) => send('POST', `/api/v1/admin/customers/${customerId}/forms`),
+  previewForm: (customerId, formId) => request(`/api/v1/admin/customers/${customerId}/forms/${formId}/preview`),
+  publishForm: (customerId, formId, publish) => send('POST', `/api/v1/admin/customers/${customerId}/forms/${formId}/${publish ? 'publish' : 'unpublish'}`),
+  reviewResponse: (customerId, responseId, approve) => send('POST', `/api/v1/admin/customers/${customerId}/responses/${responseId}/review`, { approve }),
+  deliverLead: (customerId, leadId) => send('POST', `/api/v1/admin/customers/${customerId}/leads/${leadId}/deliver`),
   adminProducts: () => request('/api/v1/admin/products'),
-  syncAdminProducts: () => request('/api/v1/admin/products/sync', { method: 'POST' }),
+  saveProductSales: (productId, sales) => send('PUT', `/api/v1/admin/products/${encodeURIComponent(productId)}/sales`, sales),
   adminCampaigns: () => request('/api/v1/admin/campaigns'),
   createAdminCampaign: (productId, payload) => request(`/api/v1/admin/products/${encodeURIComponent(productId)}/campaigns`, { method: 'POST', body: JSON.stringify(payload) }),
   launchAdminCampaign: (campaignId) => request(`/api/v1/admin/campaigns/${encodeURIComponent(campaignId)}/launch`, { method: 'POST' }),
   stopAdminCampaign: (campaignId) => request(`/api/v1/admin/campaigns/${encodeURIComponent(campaignId)}/stop`, { method: 'POST' }),
-  getPreferences: () => request('/api/v1/customer/preferences'),
-  savePreferences: (payload) => request('/api/v1/customer/preferences', { method: 'PUT', body: JSON.stringify(payload) }),
-  getMessages: () => request('/api/v1/customer/messages'),
-  logout: () => setAuthToken(''),
+  logout: () => {
+    setAuthToken('')
+    accessToken = ''
+    try { tokenStorage?.removeItem(accessStorageKey) } catch { /* Already unavailable. */ }
+  },
   getToken: () => getAuthToken(),
   getEmail: () => {
     try {

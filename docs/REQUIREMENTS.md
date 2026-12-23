@@ -1,0 +1,83 @@
+# Product requirements
+
+Set by the owner (Atom 5 Engineering) on 2026-12-22. This is the source of truth for what the
+system must do. The private `AI_MARKETING` repo has the full copy; change both together. **This repo
+is public**, so never add prices, formulas, AWS details, security gaps or customer names here.
+What is built so far is in `STATUS.md`.
+
+Rules marked **STRICT** may not be relaxed without the owner saying so.
+
+## 1. Two sides, chosen by the verified login email
+
+| | Lead generation | Digital products |
+|---|---|---|
+| Who logs in | Customers: any email **not** at `atom5engineering.com` | Atom 5 employees: `@atom5engineering.com` |
+| Purpose | Customers advertise what they sell; we sell them leads | Atom 5 makes and sells its own digital products |
+| Ad system | **Google Ads only**, with forms | **Meta Ads only** (Facebook and Instagram), for now |
+| Money | Customer's card is charged **per lead** | Buyers pay by Stripe for a download |
+
+Each side has its own ad system. Do not mix them.
+
+## 2. Customer data isolation — STRICT
+
+- R2.1 Every customer gets a folder in the `ai.marketing` bucket: `customers/<id>/`. Their sign-up JSON appears there.
+- R2.2 The folder has designated subfolders, including one holding **every automated email reply** we sent them.
+- R2.3 Anything that retrieves customer data, including the AI that writes replies, uses **only that customer's folder** and never another customer's.
+- R2.4 Only the email the customer signed up with can talk to us. Extra addresses must be added to that customer's account first (see R4.2).
+
+## 3. Sign-up
+
+- R3.1 Sign-up is the first thing a new visitor sees.
+- R3.2 The card is entered **on the sign-up page**, with the Stripe logo, ideally as a Stripe pop-in. **Never a link that leaves the page.**
+- R3.3 Sign-up includes a section for the business's **limitations** (what it cannot or will not do), so AI-made forms can ask about them.
+
+## 4. Customer account (after login)
+
+- R4.1 Sign-up information can be changed after login.
+- R4.2 Customers can change their email and add more than one email.
+- R4.3 Password reset, handled in AWS (Cognito).
+- R4.4 Customers can **discontinue** the service.
+- R4.5 Customers can **close the account**, which deletes their S3 folder, their card, and everything else.
+- R4.6 Customers see how much they have been charged: the total, and for which leads. This comes from S3.
+
+## 5. Lead generation (Google Ads)
+
+- R5.1 The Google ad leads to a form where people describe what they are looking for and leave their name, email and other contact details.
+- R5.2 The form is made **by an AI agent** from that customer's sign-up information, including their limitations. The page's HTML is agent-made too.
+- R5.3 The form does **not** describe or market the business. It is a simple, neat, elegant form asking what the person is looking for.
+- R5.4 Each response comes back to our system, and an AI agent decides whether it matches that customer's sign-up information. The agent defines the match criteria.
+- R5.5 A match is a **lead**. On each lead: charge the customer's card, and email them the lead's details.
+- R5.6 Something reads the Google campaigns **periodically**, tracks responses, and records it all in S3. A change made directly in Google Ads must show up in our system.
+- R5.7 Forms, pages, criteria, responses, matches, leads and charges are all recorded in S3 in **one standard format**.
+- R5.8 Prompts will be tuned later, so keep them easy to change.
+
+## 6. Digital products (Atom 5 only)
+
+- R6.1 A digital products page, with its own folder in `ai.marketing`, holding the potential products that have been made.
+- R6.2 It records where each product was advertised and how much was spent on it.
+- R6.3 A chatbot on that page creates a digital product of the user's choosing, and can **change** an existing product when asked.
+- R6.4 The AI does market research using Meta Ads and Google Ads data to judge how marketable a product is.
+- R6.5 The page says how and where to market the product. The user decides how and where to sell it.
+- R6.6 A **safety and compliance check must pass before** a product is created and deployed.
+- R6.7 Products are downloadable for now: mp4, mp3 or similar.
+- R6.8 The ad sends buyers to an **atom5engineering.com** link, with Stripe payment and then the download.
+- R6.9 A campaign selling a product can be stopped.
+- R6.10 A page for Atom 5 employees to review the leads generated for customers.
+
+## 7. Look and feel
+
+- R7.1 The portal follows the Atom 5 style of `a5_website_ui`; `remas_ui` is a second reference. Black, white and gray, thin Roboto.
+- R7.2 The portal background is a **single fade to black**, not several stacked fades.
+- R7.3 The products, the Google forms and the Meta ads do **not** use the Atom 5 style. They look like whatever suits the customer or product.
+
+## 8. Working rules
+
+- R8.1 Keep these documents current, so the context survives between sessions.
+- R8.2 Secrets (Stripe, Meta, Google, passwords) live in AWS Secrets Manager only. Never in Git, chat, logs or the frontend.
+- R8.3 Pushing to `main` deploys both repos. Push, change AWS, or spend ad money only when the owner says so.
+
+## 9. Pricing (added by the owner on 2026-12-22)
+
+- R9.1 On the digital products page, staff set a limit on ad spend for each product.
+- R9.2 On the same page, staff set the price the product sells for.
+- R9.3 The leads side has a lead price calculator. How it works is documented in the private repo.

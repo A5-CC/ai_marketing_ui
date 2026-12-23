@@ -3,15 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ send: vi.fn() }))
 vi.mock('@aws-sdk/client-cognito-identity-provider', () => {
-  class CognitoIdentityProviderClient { send = mocks.send }
-  class SignUpCommand { constructor(input) { this.input = input } }
-  class ConfirmSignUpCommand { constructor(input) { this.input = input } }
-  class ResendConfirmationCodeCommand { constructor(input) { this.input = input } }
-  class InitiateAuthCommand { constructor(input) { this.input = input } }
-  class RespondToAuthChallengeCommand { constructor(input) { this.input = input } }
-  class ForgotPasswordCommand { constructor(input) { this.input = input } }
-  class ConfirmForgotPasswordCommand { constructor(input) { this.input = input } }
-  return { CognitoIdentityProviderClient, SignUpCommand, ConfirmSignUpCommand, ResendConfirmationCodeCommand, InitiateAuthCommand, RespondToAuthChallengeCommand, ForgotPasswordCommand, ConfirmForgotPasswordCommand }
+  const command = (name) => ({ [name]: class { constructor(input) { this.input = input } } })[name]
+  const names = ['SignUp', 'ConfirmSignUp', 'ResendConfirmationCode', 'InitiateAuth', 'RespondToAuthChallenge', 'ForgotPassword', 'ConfirmForgotPassword',
+    'ChangePassword', 'UpdateUserAttributes', 'VerifyUserAttribute', 'DeleteUser'].map((name) => `${name}Command`)
+  return { CognitoIdentityProviderClient: class { send = mocks.send }, ...Object.fromEntries(names.map((name) => [name, command(name)])) }
 })
 
 beforeEach(() => {
@@ -41,25 +36,24 @@ it('sends signup and verification directly to Cognito without storing the passwo
 it('sends the ID token and exact profile body to authenticated endpoints', async () => {
   const { api } = await import('./api')
   const token = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, email: 'owner@example.com' }))}.x`
-  mocks.send.mockResolvedValue({ AuthenticationResult: { IdToken: token } })
-  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ active: false, has_customer: false }) })
+  mocks.send.mockResolvedValue({ AuthenticationResult: { IdToken: token, AccessToken: 'access' } })
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
   vi.stubGlobal('fetch', fetchMock)
   await api.login('owner@example.com', 'SecretPassword1!')
   const profile = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details' }
   await api.saveProfile(profile)
-  await api.billingStatus()
-  await api.checkout()
-  await api.billingPortal()
-  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-    'https://api.example.com/api/v1/customer/profile', 'https://api.example.com/api/v1/billing/status',
-    'https://api.example.com/api/v1/billing/checkout', 'https://api.example.com/api/v1/billing/portal'
+  await api.closeAccount()
+  expect(fetchMock.mock.calls.map(([url, options]) => [options.method, url])).toEqual([
+    ['PUT', 'https://api.example.com/api/v1/account/profile'], ['POST', 'https://api.example.com/api/v1/account/close']
   ])
-  expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(profile), cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
-  expect(fetchMock.mock.calls[2][1].method).toBe('POST')
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({ body: JSON.stringify(profile), cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
+  await api.changePassword('SecretPassword1!', 'NewPassword12!')
+  expect(mocks.send.mock.lastCall[0].input).toEqual({ AccessToken: 'access', PreviousPassword: 'SecretPassword1!', ProposedPassword: 'NewPassword12!' })
   expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('SecretPassword1!')
   api.logout()
-  await expect(api.billingStatus()).rejects.toThrow(/session has expired/)
-  expect(fetchMock).toHaveBeenCalledTimes(4)
+  await expect(api.account()).rejects.toThrow(/session has expired/)
+  expect(() => api.deleteLogin()).toThrow(/log in again/)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
 })
 
 it('disables legacy login when the Cognito client is missing', async () => {

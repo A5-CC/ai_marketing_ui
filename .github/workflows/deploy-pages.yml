@@ -35,6 +35,7 @@ jobs:
           VITE_API_BASE_URL: https://sutdy7lh5e.execute-api.us-east-2.amazonaws.com
           VITE_COGNITO_REGION: us-east-2
           VITE_COGNITO_USER_POOL_CLIENT_ID: 3fcde74gng2iihd8nftqovb2e8
+          VITE_STRIPE_PUBLISHABLE_KEY: ${{ vars.STRIPE_PUBLISHABLE_KEY || 'pk_live_51RXuJx2NLclys3e9Pd9hHwKOg8xhwJswPqxF5wJARTyc31OR4PvAUqFUGzyIgFFtBOWc546MqaM0vtfnZboslovl00Rfza8vVU' }}
         run: npm run build
 
       - name: Upload Pages artifact

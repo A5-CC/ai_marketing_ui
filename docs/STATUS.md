@@ -1,0 +1,32 @@
+# Status
+
+Last updated 2026-12-22. What must be built is in `REQUIREMENTS.md`. The full status, including server
+setup, go-live steps and open risks, is in the private `AI_MARKETING` repo. **This repo is public**: keep
+prices, formulas, AWS details, security gaps and customer names out of it.
+
+## Built and tested
+
+| Screen | File |
+|---|---|
+| Sign-up with limitations and an on-page Stripe card pop-in; login; verify email; reset password | `src/App.jsx`, `src/CardEntry.jsx`, `src/BusinessFields.jsx` |
+| Loads the account, finishes sign-up, picks the customer or staff portal | `src/portal/Portal.jsx` |
+| Customer: leads and charges, accept a price, business details, emails and password, card, stop or close | `src/portal/CustomerPortal.jsx` |
+| Staff: digital products with sale price, ad spend limit and ad drafts | `src/portal/ProductWorkspace.jsx` |
+| Staff: customers, lead price calculator, forms, review, leads | `src/portal/StaffPortal.jsx`, `src/portal/LeadPriceCalculator.jsx` |
+
+## Not built
+
+- Product chatbot, real market research, compliance check, product files, purchase page. Products, scores and the Market ideas figures are sample data, and the page says so.
+- Live Google Ads and Meta Ads data. Staff type the Google Ads spend by hand for now. Launching or stopping a campaign only changes our own record.
+
+## Decisions
+
+- Card numbers go straight to Stripe. This app only ever holds Stripe's reference, the brand and the last four digits.
+- The details and card given at sign-up wait in the browser tab until the first login, and are only ever sent to the account with the same email.
+- The server decides who is staff. The check in `src/onboarding.js` only hides the card box for company emails.
+- Dialogs render on `document.body`, because the grayscale filter on the page breaks fixed positioning.
+
+## Stripe key
+
+The publishable key is in `.github/workflows/deploy-pages.yml`. It is public by design. An Actions variable
+named `STRIPE_PUBLISHABLE_KEY` replaces it, for example with a `pk_test_` key.

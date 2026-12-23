@@ -4,32 +4,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import { clearDraft, readDraft, writeDraft } from './onboarding'
+import { clearDraft, clearPendingCard, readDraft, readPendingCard, writeDraft, writePendingCard } from './onboarding'
 
-const mockApi = vi.hoisted(() => ({
-  usesCognito: true,
-  getToken: vi.fn(), getEmail: vi.fn(), signup: vi.fn(), confirmSignup: vi.fn(),
-  resendConfirmation: vi.fn(), login: vi.fn(), completeNewPassword: vi.fn(),
-  forgotPassword: vi.fn(), confirmPasswordReset: vi.fn(), saveProfile: vi.fn(),
-  billingStatus: vi.fn(), checkout: vi.fn(), billingPortal: vi.fn(), logout: vi.fn(),
-  paymentMethod: vi.fn(), adminProducts: vi.fn(), adminCampaigns: vi.fn(),
-  getIdeas: vi.fn(), getIdeaById: vi.fn(), searchMarket: vi.fn()
+const mockApi = vi.hoisted(() => {
+  const names = ['getToken', 'getEmail', 'signup', 'confirmSignup', 'resendConfirmation', 'login', 'completeNewPassword', 'forgotPassword', 'confirmPasswordReset', 'logout',
+    'account', 'saveProfile', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
+    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
+  return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
+})
+vi.mock('./api', () => ({ api: mockApi, API_BASE_URL: 'https://api.example.com' }))
+const confirmWithBank = vi.hoisted(() => vi.fn())
+vi.mock('./CardEntry', () => ({
+  cardEntryEnabled: true, confirmWithBank, StripeMark: () => null,
+  default: ({ onCard }) => <button type="button" onClick={() => onCard({ id: 'pm_test', brand: 'visa', last4: '4242' })}>Use test card</button>
 }))
-vi.mock('./api', () => ({ api: mockApi }))
+
+const PROFILE = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details', service_area: '', limitations: '' }
+const CUSTOMER = {
+  role: 'customer', email: 'owner@example.com', service: 'active', profile: { ...PROFILE, email: 'owner@example.com', extra_emails: [] },
+  preferences: { product_updates: true, campaign_reports: true, lead_alerts: true, billing_updates: true }, price: { agreed_cents: 2500, offered_cents: null, currency: 'usd' }
+}
+const NO_LEADS = { leads: [], charges: { total_cents: 0, currency: 'usd', items: [] } }
 
 beforeEach(() => {
   vi.resetAllMocks()
   clearDraft()
+  clearPendingCard()
   window.location.hash = '#signup'
   mockApi.usesCognito = true
   mockApi.getToken.mockReturnValue('')
-  mockApi.getEmail.mockReturnValue('owner@example.com')
-  mockApi.billingStatus.mockResolvedValue({ active: false, has_customer: false })
-  mockApi.paymentMethod.mockResolvedValue({ has_card: false })
+  mockApi.account.mockResolvedValue(CUSTOMER)
+  mockApi.leads.mockResolvedValue(NO_LEADS)
   mockApi.getIdeas.mockResolvedValue([])
   mockApi.adminProducts.mockResolvedValue([])
   mockApi.adminCampaigns.mockResolvedValue([])
-  mockApi.saveProfile.mockResolvedValue({ saved: true })
 })
 afterEach(cleanup)
 
@@ -44,8 +52,6 @@ describe('customer onboarding', () => {
     await user.type(screen.getByLabelText('Business website'), 'https://example.com')
     await user.type(screen.getByLabelText('Product or service link to advertise'), 'https://example.com/product')
     await user.type(screen.getByLabelText('Product or service description'), 'A useful product')
-    expect(screen.getByText('Credit or debit card')).toBeTruthy()
-    expect(screen.getByText('Secure card entry through Stripe Checkout')).toBeTruthy()
     await user.type(screen.getByLabelText('Password', { exact: true }), 'ValidPassword1!')
     await user.type(screen.getByLabelText('Confirm password'), 'WrongPassword1!')
     await user.click(screen.getByRole('button', { name: 'Submit' }))
@@ -54,9 +60,14 @@ describe('customer onboarding', () => {
     await user.clear(screen.getByLabelText('Confirm password'))
     await user.type(screen.getByLabelText('Confirm password'), 'ValidPassword1!')
     await user.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(screen.getByRole('alert').textContent).toMatch(/Add your card/)
+    await user.click(screen.getByRole('button', { name: 'Add card' }))
+    await user.click(screen.getByRole('button', { name: 'Use test card' }))
+    await user.click(screen.getByRole('button', { name: 'Submit' }))
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeTruthy()
     expect(JSON.stringify(window.sessionStorage)).not.toContain('ValidPassword1!')
     expect(readDraft().business_name).toBe('Acme')
+    expect(readPendingCard()).toEqual({ id: 'pm_test', brand: 'visa', last4: '4242', email: 'owner@example.com' })
     await user.click(screen.getByRole('button', { name: 'Resend verification code' }))
     expect(mockApi.resendConfirmation).toHaveBeenCalledWith('owner@example.com')
     await user.type(screen.getByLabelText('Verification code'), '123456')
@@ -79,73 +90,143 @@ describe('customer onboarding', () => {
   })
 })
 
-describe('billing gate', () => {
+describe('customer portal', () => {
   beforeEach(() => { window.location.hash = '#portal'; mockApi.getToken.mockReturnValue('token') })
 
-  it('does not render a dashboard until the backend reports an active subscription', async () => {
+  it('finishes sign-up once: saves the details, then the card, including a bank check', async () => {
+    writeDraft({ ...PROFILE, email: 'owner@example.com' })
+    writePendingCard({ id: 'pm_test', email: 'owner@example.com' })
+    mockApi.account.mockResolvedValueOnce({ ...CUSTOMER, profile: null }).mockResolvedValue(CUSTOMER)
+    mockApi.saveCard.mockResolvedValue({ status: 'requires_action', client_secret: 'secret' })
+    confirmWithBank.mockResolvedValue('seti_1')
+    mockApi.confirmCard.mockResolvedValue({ status: 'saved', card: {} })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Your leads' })).toBeTruthy()
+    expect(mockApi.saveProfile.mock.calls).toEqual([[PROFILE]])
+    expect(mockApi.saveCard.mock.calls).toEqual([['pm_test']])
+    expect(mockApi.confirmCard).toHaveBeenCalledWith('seti_1')
+    expect([readDraft(), readPendingCard()]).toEqual([null, null])
+  })
+
+  it('never sends one person’s sign-up details or card to another account', async () => {
+    writeDraft({ ...PROFILE, email: 'other@example.com' })
+    writePendingCard({ id: 'pm_other', email: 'other@example.com' })
+    render(<App />)
+    expect(await screen.findByText(/were not sent to this account/)).toBeTruthy()
+    expect(mockApi.saveProfile).not.toHaveBeenCalled()
+    expect(mockApi.saveCard).not.toHaveBeenCalled()
+  })
+
+  it('keeps details that could not be saved, ready to send again', async () => {
+    writeDraft({ ...PROFILE, email: 'owner@example.com' })
+    mockApi.account.mockResolvedValue({ ...CUSTOMER, profile: null })
+    mockApi.saveProfile.mockRejectedValueOnce(new Error('Storage is down'))
+    render(<App />)
+    expect(await screen.findByText(/were not saved: Storage is down/)).toBeTruthy()
+    expect(screen.getByLabelText('Business name').value).toBe('Acme')
+  })
+
+  it('shows total charges and hides nothing about each lead', async () => {
+    mockApi.leads.mockResolvedValue({
+      leads: [{ id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'delivered', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '' }, answers: [] }],
+      charges: { total_cents: 2500, currency: 'usd', items: [{ lead_id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'succeeded', amount_cents: 2500, currency: 'usd' }] }
+    })
+    render(<App />)
+    expect((await screen.findByText('Total charged')).parentElement.textContent).toContain('$25.00')
+    expect(screen.getByRole('cell', { name: 'Lee Buyer' })).toBeTruthy()
+  })
+
+  it('asks the customer to accept a new price and sends exactly the price shown', async () => {
     const user = userEvent.setup()
-    mockApi.billingStatus.mockResolvedValueOnce({ active: false, has_customer: true }).mockResolvedValue({ active: true, has_customer: true })
+    mockApi.account.mockResolvedValue({ ...CUSTOMER, price: { agreed_cents: 2500, offered_cents: 9092, currency: 'usd' } })
+    mockApi.acceptPrice.mockResolvedValue({ agreed_cents: 9092, offered_cents: null, currency: 'usd' })
     render(<App />)
-    expect(await screen.findByText('Subscription inactive')).toBeTruthy()
-    expect(screen.queryByText('Client Ideas')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Manage billing' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Refresh status' }))
-    expect(await screen.findByText('Subscription active')).toBeTruthy()
-    expect(await screen.findByText('Client Ideas')).toBeTruthy()
+    expect(await screen.findByText(/You pay \$25\.00 now/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Accept $90.92 per lead' }))
+    expect(mockApi.acceptPrice).toHaveBeenCalledWith(9092)
+    expect(await screen.findByText('You pay $90.92 per lead.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Accept/ })).toBeNull()
   })
 
-  it('allows an administrative company account without a card', async () => {
-    mockApi.billingStatus.mockResolvedValue({ active: true, has_customer: false, admin: true })
-    mockApi.getIdeas.mockResolvedValue([])
+  it('closes the account only after typing DELETE, and removes the login last', async () => {
+    const user = userEvent.setup()
     render(<App />)
-    expect(await screen.findByText(/Administrative access is enabled/)).toBeTruthy()
-    expect(screen.queryByText('Add card securely')).toBeNull()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(await screen.findByText('Client Ideas')).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Service' }))
+    await user.click(screen.getByRole('button', { name: 'Close account' }))
+    const confirm = screen.getByRole('button', { name: 'Delete everything' })
+    expect(confirm.disabled).toBe(true)
+    await user.type(screen.getByLabelText('Type DELETE to confirm'), 'DELETE')
+    mockApi.closeAccount.mockRejectedValueOnce(new Error('Billing is down'))
+    await user.click(confirm)
+    expect(await screen.findByText('Billing is down')).toBeTruthy()
+    expect(mockApi.deleteLogin).not.toHaveBeenCalled()
+    await user.click(confirm)
+    await waitFor(() => expect(mockApi.deleteLogin).toHaveBeenCalled())
+    expect(mockApi.logout).toHaveBeenCalled()
   })
 
-  it('shows admin products even when campaign storage is unavailable', async () => {
-    mockApi.billingStatus.mockResolvedValue({ active: true, has_customer: false, admin: true })
-    mockApi.adminProducts.mockResolvedValue([{ id: 'p1', title: 'AI Resume Pack', category: 'Career', opportunity_score: 92 }])
+  it('shows nothing private when the account cannot be loaded, and allows a retry', async () => {
+    const user = userEvent.setup()
+    mockApi.account.mockRejectedValueOnce(new Error('Try again soon.'))
+    render(<App />)
+    expect(await screen.findByText('Try again soon.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Leads' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Your leads' })).toBeTruthy()
+  })
+})
+
+describe('staff portal', () => {
+  const PRODUCT = { id: 'p1', title: 'AI Resume Pack', category: 'Career', opportunity_score: 92, problem: 'Resumes are slow to write.' }
+  beforeEach(() => {
+    window.location.hash = '#portal'
+    mockApi.getToken.mockReturnValue('token')
+    mockApi.account.mockResolvedValue({ role: 'admin', email: 'me@atom5engineering.com' })
+    mockApi.adminProducts.mockResolvedValue([PRODUCT])
+  })
+
+  it('shows digital products even when campaign storage is unavailable', async () => {
     mockApi.adminCampaigns.mockRejectedValue(new Error('Campaign storage is unavailable.'))
     render(<App />)
     expect(await screen.findByRole('button', { name: /AI Resume Pack/ })).toBeTruthy()
     expect(screen.getByText('Campaign storage is unavailable.')).toBeTruthy()
   })
 
-  it('fails closed on errors and invalid status, and allows retry', async () => {
+  it('saves a sale price and an ad spend limit for a product', async () => {
     const user = userEvent.setup()
-    mockApi.billingStatus.mockRejectedValueOnce(new Error('Billing service temporarily unavailable'))
-      .mockResolvedValueOnce({ active: 'true', has_customer: true })
-      .mockResolvedValue({ active: false, has_customer: false })
+    mockApi.saveProductSales.mockImplementation(async (id, sales) => ({ ...PRODUCT, ...sales }))
     render(<App />)
-    expect(await screen.findByText(/Unable to verify billing status/)).toBeTruthy()
-    expect(screen.queryByText('Client Ideas')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Refresh status' }))
-    expect(await screen.findByText(/billing status response is invalid/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Refresh status' }))
-    expect(await screen.findByText('Subscription inactive')).toBeTruthy()
+    await user.type(await screen.findByLabelText('Sale price (USD)'), '19.99')
+    await user.type(screen.getByLabelText('Ad spend limit (USD)'), '200')
+    expect(screen.getByText(/need to sell 11 to earn back/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Save price and limit' }))
+    expect(mockApi.saveProductSales).toHaveBeenCalledWith('p1', { price_cents: 1999, ad_spend_limit_cents: 20000 })
+    expect(await screen.findByText(/spent \$0\.00 of \$200\.00/)).toBeTruthy()
   })
 
-  it('retains failed profile saves, blocks redirects, and retries with the exact authenticated profile', async () => {
+  it('calculates a lead price from the market rate and ad spend, and sends the chosen one', async () => {
     const user = userEvent.setup()
-    const draft = { email: 'owner@example.com', business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details' }
-    writeDraft(draft)
-    mockApi.saveProfile.mockRejectedValueOnce(new Error('Storage unavailable')).mockResolvedValueOnce({ saved: true })
+    vi.stubGlobal('confirm', () => true)
+    const customer = (result) => [{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', forms: [], responses: [], leads: [],
+      pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: null, offered_cents: null, currency: 'usd' } } }]
+    const result = { leads: 6, leads_needed: 5, market_cents: 9092, cost_per_lead_cents: 10000, needed_cents: 13000, uses_our_cost: true, above_market: true, suggested_cents: 13000 }
+    mockApi.leadMarketRates.mockResolvedValue({ source: 'LocaliQ', source_url: 'https://example.com', checked_on: '2026-12-22', industries: { 'Home and home improvement': 9092 } })
+    mockApi.customers.mockResolvedValueOnce(customer(null)).mockResolvedValue(customer(result))
+    mockApi.saveLeadPricing.mockResolvedValue({ result })
     render(<App />)
-    expect(await screen.findByText(/Could not save your business details/)).toBeTruthy()
-    expect(readDraft()).toEqual(draft)
-    expect(screen.getByRole('button', { name: 'Add card securely' }).disabled).toBe(true)
-    await user.click(screen.getByRole('button', { name: 'Retry saving details' }))
-    await waitFor(() => expect(readDraft()).toBeNull())
-    expect(mockApi.saveProfile).toHaveBeenLastCalledWith({ business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details' })
-    expect(screen.getByRole('button', { name: 'Add card securely' }).disabled).toBe(false)
-  })
-
-  it('never sends a pending profile to a different account', async () => {
-    writeDraft({ ...readDraft(), email: 'other@example.com', business_name: 'Other', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Private' })
-    render(<App />)
-    expect(await screen.findByText(/will not be sent to this account/)).toBeTruthy()
-    expect(mockApi.saveProfile).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
+    await user.click(await screen.findByText('Price calculator'))
+    await user.selectOptions(screen.getByLabelText(/Industry/), 'Home and home improvement')
+    await user.type(screen.getByLabelText(/Google Ads spend/), '600')
+    await user.click(screen.getByRole('button', { name: 'Calculate' }))
+    expect(mockApi.saveLeadPricing).toHaveBeenCalledWith('c1', { industry: 'Home and home improvement', market_rate_cents: null, ad_spend_cents: 60000, markup_percent: 30 })
+    expect(await screen.findByText(/cost more than the market rate/)).toBeTruthy()
+    const amount = screen.getByLabelText(/Price per lead/)
+    expect(amount.value).toBe('130.00')
+    await user.clear(amount)
+    await user.type(amount, '95')
+    await user.click(screen.getByRole('button', { name: 'Send price to customer' }))
+    expect(mockApi.setLeadPrice).toHaveBeenCalledWith('c1', 9500)
+    vi.unstubAllGlobals()
   })
 })
