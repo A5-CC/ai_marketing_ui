@@ -13,7 +13,7 @@ prices, formulas, AWS details, security gaps and customer names out of it.
 | Loads the account, finishes sign-up, picks the customer or staff portal | `src/portal/Portal.jsx` |
 | Customer: leads and charges, accept a price, business details, emails and password, card, stop or close | `src/portal/CustomerPortal.jsx` |
 | Staff: digital products with sale price, ad spend limit and ad drafts | `src/portal/ProductWorkspace.jsx` |
-| Staff: customers, lead price calculator, forms, review, leads | `src/portal/StaffPortal.jsx`, `src/portal/LeadPriceCalculator.jsx` |
+| Staff: every customer with their sign-up details, lead price calculator, forms, review, leads | `src/portal/StaffPortal.jsx`, `src/portal/LeadPriceCalculator.jsx` |
 
 ## Not built
 

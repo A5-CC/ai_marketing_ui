@@ -874,6 +874,9 @@ body::before {
 .calculator > summary { cursor: pointer; }
 .calculator > :not(summary) { margin-top: 16px; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 0; }
+.signup-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 24px; margin: 12px 0 24px; }
+.signup-details dt { color: #b5b5b5; font-size: 13px; }
+.signup-details dd { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .figures dt { color: #b5b5b5; font-size: 13px; }
 .figures dd { margin: 4px 0 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .portal .card.highlight { border-color: #fff; }

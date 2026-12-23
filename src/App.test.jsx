@@ -217,7 +217,7 @@ describe('staff portal', () => {
   it('calculates a lead price from the market rate and ad spend, and sends the chosen one', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('confirm', () => true)
-    const customer = (result) => [{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', forms: [], responses: [], leads: [],
+    const customer = (result) => [{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', details: { location: 'Austin, TX', service_area: 'Within 25 miles of Austin, TX', website_url: 'https://ana.test', product_url: 'javascript:alert(1)', description: 'Emergency plumbing', limitations: 'No commercial jobs', extra_emails: [] }, forms: [], responses: [], leads: [],
       pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: null, offered_cents: null, currency: 'usd' } } }]
     const result = { leads: 6, leads_needed: 5, market_cents: 9092, cost_per_lead_cents: 10000, needed_cents: 13000, uses_our_cost: true, above_market: true, suggested_cents: 13000 }
     mockApi.leadMarketRates.mockResolvedValue({ source: 'LocaliQ', source_url: 'https://example.com', checked_on: '2026-12-22', industries: { 'Home and home improvement': 9092 } })
@@ -226,6 +226,10 @@ describe('staff portal', () => {
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
     await user.click(await screen.findByText('Price calculator'))
+    expect(screen.getByText('Within 25 miles of Austin, TX')).toBeTruthy()
+    expect(screen.getByText('No commercial jobs')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'https://ana.test' })).toBeTruthy()
+    expect(screen.getByText('javascript:alert(1)').closest('a')).toBeNull()
     await user.selectOptions(screen.getByLabelText(/Industry/), 'Home and home improvement')
     await user.type(screen.getByLabelText(/Google Ads spend/), '600')
     await user.click(screen.getByRole('button', { name: 'Calculate' }))

@@ -31,6 +31,7 @@ Each side has its own ad system. Do not mix them.
 - R3.2 The card is entered **on the sign-up page**, with the Stripe logo, ideally as a Stripe pop-in. **Never a link that leaves the page.**
 - R3.3 Sign-up includes a section for the business's **limitations** (what it cannot or will not do), so AI-made forms can ask about them.
 - R3.4 The business location is chosen from a list of real addresses and cities (US). Typed text that was not confirmed is never accepted.
+- R3.5 Staff (verified @atom5engineering.com logins) see **every customer's sign-up details** on the Customer leads page. Everyone else sees **only their own**, on their own account.
 
 ## 4. Customer account (after login)
 

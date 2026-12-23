@@ -13,6 +13,27 @@ const FORM_STATUS = { draft: 'Draft', published: 'Live', unpublished: 'Taken dow
 const RESPONSE_STATUS = { received: 'Not checked yet', needs_review: 'Needs your review', match: 'Lead', no_match: 'Not a match', spam: 'Spam', duplicate: 'Duplicate', service_stopped: 'Service stopped' }
 const LEAD_STATUS = { awaiting_charge: 'Waiting to be charged', payment_failed: 'Card declined', paid: 'Paid, email not sent', delivered: 'Paid and sent' }
 
+// Customers type these addresses, so only a normal web address becomes a link.
+function WebLink({ url }) {
+  return /^https?:\/\//i.test(url || '') ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : url || 'Not given'
+}
+
+function SignupDetails({ details }) {
+  const rows = [
+    ['Address or city', details.location], ['Where they work', details.service_area],
+    ['Website', <WebLink url={details.website_url} />], ['Product or service to advertise', <WebLink url={details.product_url} />],
+    ['What they offer', details.description], ['What they cannot or do not do', details.limitations],
+    ['Other emails that can reach us', details.extra_emails?.join(', ') || 'None'],
+    ['Signed up', shortDate(details.created_at)], ['Last changed', shortDate(details.updated_at)]
+  ]
+  return (
+    <>
+      <h3>Sign-up details</h3>
+      <dl className="signup-details">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not given'}</dd></div>)}</dl>
+    </>
+  )
+}
+
 function Customer({ customer, rates, onReload }) {
   const [preview, setPreview] = useState('')
   const { busy, run, message } = useAction()
@@ -25,6 +46,7 @@ function Customer({ customer, rates, onReload }) {
         <button className="outline-button" type="button" disabled={busy} onClick={() => act(() => api.createForm(customer.id), 'New form created.')}>{busy ? 'Working…' : 'Create form with AI'}</button></div>
       {message}
 
+      <SignupDetails details={customer.details} />
       <LeadPriceCalculator customer={customer} rates={rates} onReload={onReload} />
 
       <h3>Forms</h3>
