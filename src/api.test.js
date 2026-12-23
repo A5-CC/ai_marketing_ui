@@ -31,6 +31,8 @@ it('sends signup and verification directly to Cognito without storing the passwo
   expect(commands[1].input.ConfirmationCode).toBe('123456')
   expect(JSON.stringify(window.sessionStorage)).not.toContain('SecretPassword1!')
   expect(JSON.stringify(window.localStorage)).not.toContain('SecretPassword1!')
+  mocks.send.mockRejectedValue(Object.assign(new Error('Request not allowed due to WAF block.'), { name: 'ForbiddenException' }))
+  await expect(api.signup('owner@example.com', 'SecretPassword1!')).rejects.toThrow(/wait a minute/)
 })
 
 it('sends the ID token and exact profile body to authenticated endpoints', async () => {

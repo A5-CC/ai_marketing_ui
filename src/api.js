@@ -16,7 +16,15 @@ import {
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sutdy7lh5e.execute-api.us-east-2.amazonaws.com'
 const COGNITO_REGION = import.meta.env.VITE_COGNITO_REGION || 'us-east-2'
 const COGNITO_CLIENT_ID = import.meta.env.VITE_COGNITO_USER_POOL_CLIENT_ID || ''
-const cognito = new CognitoIdentityProviderClient({ region: COGNITO_REGION })
+const client = new CognitoIdentityProviderClient({ region: COGNITO_REGION })
+const cognito = {
+  async send(command) {
+    try { return await client.send(command) } catch (error) {
+      if (error.name === 'ForbiddenException') throw new Error('Too many tries. Please wait a minute, then try again.')
+      throw error
+    }
+  }
+}
 const tokenStorageKey = COGNITO_CLIENT_ID ? 'dpm_cognito_id_token' : 'dpm_access_token'
 const tokenStorage = (() => {
   try {
