@@ -117,6 +117,7 @@ body::before {
 }
 
 .signup-form input,
+.signup-form select,
 .signup-form textarea {
   width: 100%;
   border: 1px solid #666;
@@ -133,10 +134,31 @@ body::before {
 }
 
 .signup-form input:focus,
+.signup-form select:focus,
 .signup-form textarea:focus {
   outline: 2px solid #aaa;
   outline-offset: 1px;
 }
+
+.place-field { position: relative; display: grid; gap: 8px; }
+.place-field [role='listbox'] {
+  position: absolute;
+  top: 78px;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid #666;
+  border-radius: 5px;
+  background: #fff;
+  color: #111;
+  font-size: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+.place-field [role='option'] { padding: 10px; border-radius: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.place-field [role='option']:is(:hover, [aria-selected='true']) { background: #e4e4e4; }
 
 .card-entry-input {
   padding: 13px 12px;

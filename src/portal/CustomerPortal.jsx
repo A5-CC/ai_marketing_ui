@@ -85,7 +85,7 @@ function Business({ account, onChange }) {
     <section className="card narrow">
       <h2>{account.profile ? 'Business details' : 'Complete your business details'}</h2>
       <form className="signup-form" onSubmit={submit}>
-        <BusinessFields values={values} onChange={(key, value) => setValues({ ...values, [key]: value })} />
+        <BusinessFields values={values} onChange={(changes) => setValues({ ...values, ...changes })} />
         {message}
         <button className="solid-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>
       </form>

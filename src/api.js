@@ -183,8 +183,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ query, max_results: maxResults })
     }),
+  // Works without a login, because sign-up comes first.
+  searchPlaces: async (text) => {
+    const res = await fetch(`${API_BASE_URL}/api/v1/places?q=${encodeURIComponent(text)}`).catch(() => null)
+    if (!res?.ok) throw new Error(res?.status === 429 ? 'Too many address searches. Please wait a minute and try again.' : 'Address search is not available right now. Please try again soon.')
+    return res.json()
+  },
   account: () => request('/api/v1/account'),
-  saveProfile: (profile) => send('PUT', '/api/v1/account/profile', profile),
+  // The server works out the location from place_id, so the text shown on screen is not sent.
+  saveProfile: ({ location, ...profile }) => send('PUT', '/api/v1/account/profile', profile),
   savePreferences: (preferences) => send('PUT', '/api/v1/account/preferences', preferences),
   requestExtraEmail: (email) => send('POST', '/api/v1/account/emails', { email }),
   confirmExtraEmail: (email, code) => send('POST', '/api/v1/account/emails/confirm', { email, code }),

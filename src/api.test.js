@@ -40,8 +40,8 @@ it('sends the ID token and exact profile body to authenticated endpoints', async
   const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
   vi.stubGlobal('fetch', fetchMock)
   await api.login('owner@example.com', 'SecretPassword1!')
-  const profile = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details' }
-  await api.saveProfile(profile)
+  const profile = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', service_reach: '25' }
+  await api.saveProfile({ ...profile, location: 'Austin, TX' })
   await api.closeAccount()
   expect(fetchMock.mock.calls.map(([url, options]) => [options.method, url])).toEqual([
     ['PUT', 'https://api.example.com/api/v1/account/profile'], ['POST', 'https://api.example.com/api/v1/account/close']

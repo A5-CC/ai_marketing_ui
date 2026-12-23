@@ -8,7 +8,7 @@ import { clearDraft, clearPendingCard, readDraft, readPendingCard, writeDraft, w
 
 const mockApi = vi.hoisted(() => {
   const names = ['getToken', 'getEmail', 'signup', 'confirmSignup', 'resendConfirmation', 'login', 'completeNewPassword', 'forgotPassword', 'confirmPasswordReset', 'logout',
-    'account', 'saveProfile', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
+    'account', 'saveProfile', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
     'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
   return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
 })
@@ -19,7 +19,7 @@ vi.mock('./CardEntry', () => ({
   default: ({ onCard }) => <button type="button" onClick={() => onCard({ id: 'pm_test', brand: 'visa', last4: '4242' })}>Use test card</button>
 }))
 
-const PROFILE = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details', service_area: '', limitations: '' }
+const PROFILE = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', location: 'Austin, TX', service_reach: '25', limitations: '' }
 const CUSTOMER = {
   role: 'customer', email: 'owner@example.com', service: 'active', profile: { ...PROFILE, email: 'owner@example.com', extra_emails: [] },
   preferences: { product_updates: true, campaign_reports: true, lead_alerts: true, billing_updates: true }, price: { agreed_cents: 2500, offered_cents: null, currency: 'usd' }
@@ -54,6 +54,16 @@ describe('customer onboarding', () => {
     await user.type(screen.getByLabelText('Product or service description'), 'A useful product')
     await user.type(screen.getByLabelText('Password', { exact: true }), 'ValidPassword1!')
     await user.type(screen.getByLabelText('Confirm password'), 'WrongPassword1!')
+    await user.selectOptions(screen.getByLabelText('How far you work from there'), '25')
+    // An address that was only typed is not accepted.
+    mockApi.searchPlaces.mockResolvedValue([{ id: 'p0', label: 'Austin, MN' }, { id: 'p1', label: 'Austin, TX' }])
+    await user.type(screen.getByRole('combobox', { name: 'Business address or city' }), 'Austin')
+    await screen.findByRole('option', { name: 'Austin, TX' })
+    await user.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(screen.getByRole('combobox', { name: 'Business address or city' }))
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(screen.getByText('Address confirmed.')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Submit' }))
     expect(screen.getByRole('alert').textContent).toMatch(/do not match/)
     expect(mockApi.signup).not.toHaveBeenCalled()
@@ -66,7 +76,7 @@ describe('customer onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }))
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeTruthy()
     expect(JSON.stringify(window.sessionStorage)).not.toContain('ValidPassword1!')
-    expect(readDraft().business_name).toBe('Acme')
+    expect(readDraft()).toMatchObject({ business_name: 'Acme', place_id: 'p1', location: 'Austin, TX', service_reach: '25' })
     expect(readPendingCard()).toEqual({ id: 'pm_test', brand: 'visa', last4: '4242', email: 'owner@example.com' })
     await user.click(screen.getByRole('button', { name: 'Resend verification code' }))
     expect(mockApi.resendConfirmation).toHaveBeenCalledWith('owner@example.com')

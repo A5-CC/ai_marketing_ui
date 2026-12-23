@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-22. What must be built is in `REQUIREMENTS.md`. The full status, including server
+Last updated 2026-12-23. What must be built is in `REQUIREMENTS.md`. The full status, including server
 setup, go-live steps and open risks, is in the private `AI_MARKETING` repo. **This repo is public**: keep
 prices, formulas, AWS details, security gaps and customer names out of it.
 
@@ -9,6 +9,7 @@ prices, formulas, AWS details, security gaps and customer names out of it.
 | Screen | File |
 |---|---|
 | Sign-up with limitations and an on-page Stripe card pop-in; login; verify email; reset password | `src/App.jsx`, `src/CardEntry.jsx`, `src/BusinessFields.jsx` |
+| Address and city list on sign-up and business details; only a chosen place is accepted | `src/PlaceField.jsx` |
 | Loads the account, finishes sign-up, picks the customer or staff portal | `src/portal/Portal.jsx` |
 | Customer: leads and charges, accept a price, business details, emails and password, card, stop or close | `src/portal/CustomerPortal.jsx` |
 | Staff: digital products with sale price, ad spend limit and ad drafts | `src/portal/ProductWorkspace.jsx` |

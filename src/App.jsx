@@ -267,8 +267,8 @@ function SignupPage({ onBack, onVerify, onLogin }) {
   const [submitting, setSubmitting] = useState(false)
   const needsCard = !isCompanyEmail(formData.email)
 
-  function updateField(key, value) {
-    const next = { ...formData, [key]: value }
+  function update(changes) {
+    const next = { ...formData, ...changes }
     setFormData(next)
     if (!writeDraft(next)) setStorageWarning('Your business details are kept only while this page remains open because session storage is unavailable. Do not refresh or leave this tab before they are saved.')
     else setStorageWarning('')
@@ -310,9 +310,9 @@ function SignupPage({ onBack, onVerify, onLogin }) {
           <form className="signup-form" onSubmit={submit}>
             <label>
               Email address
-              <input required type="email" autoComplete="email" value={formData.email} onChange={(event) => updateField('email', event.target.value)} placeholder="you@yourbusiness.com" />
+              <input required type="email" autoComplete="email" value={formData.email} onChange={(event) => update({ email: event.target.value })} placeholder="you@yourbusiness.com" />
             </label>
-            <BusinessFields values={formData} onChange={updateField} />
+            <BusinessFields values={formData} onChange={update} />
             <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required /></label>
             <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} required /></label>
             <p className="fine-print">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>

@@ -1,4 +1,4 @@
-export const emptyDraft = { email: '', business_name: '', website_url: '', product_url: '', description: '', service_area: '', limitations: '' }
+export const emptyDraft = { email: '', business_name: '', website_url: '', product_url: '', description: '', place_id: '', location: '', service_reach: '', limitations: '' }
 const draftKey = 'dpm_signup_business_draft'
 let memoryDraft = null
 
@@ -41,7 +41,7 @@ export function profileFromDraft(draft) {
 }
 
 export function isCompleteDraft(draft) {
-  return ['business_name', 'website_url', 'product_url', 'description'].every((key) => draft[key]?.trim())
+  return ['business_name', 'website_url', 'product_url', 'description', 'place_id', 'service_reach'].every((key) => draft[key]?.trim())
 }
 
 export function sameEmail(a, b) {
