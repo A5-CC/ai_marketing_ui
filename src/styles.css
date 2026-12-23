@@ -35,8 +35,8 @@ body::before {
 }
 
 .page {
-  /* The right side leaves room for the 220px menu. */
-  padding: 24px 244px 28px 24px;
+  /* The left side leaves room for the 220px menu. */
+  padding: 24px 24px 28px 244px;
 }
 
 .page-login {
@@ -423,14 +423,14 @@ body::before {
 .site-header {
   position: fixed;
   top: 0;
-  right: 0;
+  left: 0;
   bottom: 0;
   z-index: 50;
   width: 220px;
   padding: 24px 16px;
   overflow-y: auto;
   background: rgba(10, 10, 10, 0.9);
-  border-left: 1px solid rgba(100, 100, 100, 0.35);
+  border-right: 1px solid rgba(100, 100, 100, 0.35);
 }
 
 .site-nav {
@@ -737,7 +737,7 @@ body::before {
     width: auto;
     margin: 0 -16px 16px;
     padding: 14px 16px;
-    border-left: 0;
+    border-right: 0;
     border-bottom: 1px solid rgba(100, 100, 100, 0.35);
   }
 

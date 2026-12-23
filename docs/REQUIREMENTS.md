@@ -71,7 +71,7 @@ Each side has its own ad system. Do not mix them.
 - R7.1 The portal follows the Atom 5 style of `a5_website_ui`; `remas_ui` is a second reference. Black, white and gray, thin Roboto.
 - R7.2 The portal background is a **single fade to black**, not several stacked fades.
 - R7.3 The products, the Google forms and the Meta ads do **not** use the Atom 5 style. They look like whatever suits the customer or product.
-- R7.4 The portal menu is **down the right side** of the screen, for customers and staff. On small screens it sits on top.
+- R7.4 The portal menu is **down the left side** of the screen, for customers and staff. On small screens it sits on top.
 
 ## 8. Working rules
 
