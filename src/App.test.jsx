@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { clearDraft, clearPendingCard, readDraft, readPendingCard, writeDraft, writePendingCard } from './onboarding'
 
 const mockApi = vi.hoisted(() => {
   const names = ['getToken', 'getEmail', 'signup', 'confirmSignup', 'resendConfirmation', 'login', 'completeNewPassword', 'forgotPassword', 'confirmPasswordReset', 'logout',
-    'account', 'saveProfile', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
-    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
+    'account', 'finishSignup', 'saveProfile', 'addOffering', 'saveOffering', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
+    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'adAnalytics', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
   return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
 })
 vi.mock('./api', () => ({ api: mockApi, API_BASE_URL: 'https://api.example.com' }))
@@ -19,10 +19,13 @@ vi.mock('./CardEntry', () => ({
   default: ({ onCard }) => <button type="button" onClick={() => onCard({ id: 'pm_test', brand: 'visa', last4: '4242' })}>Use test card</button>
 }))
 
-const PROFILE = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', location: 'Austin, TX', service_reach: '25', limitations: '' }
+const BUSINESS = { business_name: 'Acme', website_url: 'https://example.com' }
+const OFFERING = { name: 'Tap repair', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', location: 'Austin, TX', service_reach: '25', limitations: '' }
+const DRAFT = { ...BUSINESS, ...OFFERING, email: 'owner@example.com' }
+const priced = (agreed, offered = null) => ({ id: 'offering_0', ...OFFERING, service_area: 'Within 25 miles of Austin, TX', price: { agreed_cents: agreed, offered_cents: offered, currency: 'usd' } })
 const CUSTOMER = {
-  role: 'customer', email: 'owner@example.com', service: 'active', profile: { ...PROFILE, email: 'owner@example.com', extra_emails: [] },
-  preferences: { product_updates: true, campaign_reports: true, lead_alerts: true, billing_updates: true }, price: { agreed_cents: 2500, offered_cents: null, currency: 'usd' }
+  role: 'customer', email: 'owner@example.com', service: 'active', profile: { ...BUSINESS, email: 'owner@example.com', extra_emails: [] },
+  preferences: { product_updates: true, campaign_reports: true, lead_alerts: true, billing_updates: true }, offerings: [priced(2500)]
 }
 const NO_LEADS = { leads: [], charges: { total_cents: 0, currency: 'usd', items: [] } }
 
@@ -56,7 +59,8 @@ describe('customer onboarding', () => {
     await user.type(screen.getByLabelText('Business name'), 'Acme')
     await user.type(screen.getByLabelText('Email address'), 'owner@example.com')
     await user.type(screen.getByLabelText('Business website'), 'https://example.com')
-    await user.type(screen.getByLabelText('Product or service link to advertise'), 'https://example.com/product')
+    await user.type(screen.getByLabelText('Product or service name'), 'Tap repair')
+    await user.type(screen.getByLabelText('Product or service link'), 'https://example.com/product')
     await user.type(screen.getByLabelText('Product or service description'), 'A useful product')
     await user.type(screen.getByLabelText('Password', { exact: true }), 'ValidPassword1!')
     await user.type(screen.getByLabelText('Confirm password'), 'WrongPassword1!')
@@ -110,7 +114,7 @@ describe('customer portal', () => {
   beforeEach(() => { window.location.hash = '#portal'; mockApi.getToken.mockReturnValue('token') })
 
   it('finishes sign-up once: saves the details, then the card, including a bank check', async () => {
-    writeDraft({ ...PROFILE, email: 'owner@example.com' })
+    writeDraft(DRAFT)
     writePendingCard({ id: 'pm_test', email: 'owner@example.com' })
     mockApi.account.mockResolvedValueOnce({ ...CUSTOMER, profile: null }).mockResolvedValue(CUSTOMER)
     mockApi.saveCard.mockResolvedValue({ status: 'requires_action', client_secret: 'secret' })
@@ -118,23 +122,23 @@ describe('customer portal', () => {
     mockApi.confirmCard.mockResolvedValue({ status: 'saved', card: {} })
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Your leads' })).toBeTruthy()
-    expect(mockApi.saveProfile.mock.calls).toEqual([[PROFILE]])
+    expect(mockApi.finishSignup.mock.calls).toEqual([[{ ...BUSINESS, offering: OFFERING }]])
     expect(mockApi.saveCard.mock.calls).toEqual([['pm_test']])
     expect(mockApi.confirmCard).toHaveBeenCalledWith('seti_1')
     expect([readDraft(), readPendingCard()]).toEqual([null, null])
   })
 
   it('never sends one person’s sign-up details or card to another account', async () => {
-    writeDraft({ ...PROFILE, email: 'other@example.com' })
+    writeDraft({ ...DRAFT, email: 'other@example.com' })
     writePendingCard({ id: 'pm_other', email: 'other@example.com' })
     render(<App />)
     expect(await screen.findByText(/were not sent to this account/)).toBeTruthy()
-    expect(mockApi.saveProfile).not.toHaveBeenCalled()
+    expect(mockApi.finishSignup).not.toHaveBeenCalled()
     expect(mockApi.saveCard).not.toHaveBeenCalled()
   })
 
   it('remembers the sign-up in a new tab for a day, and drops it once another tab finishes', async () => {
-    writeDraft({ ...PROFILE, email: 'owner@example.com' })
+    writeDraft(DRAFT)
     writePendingCard({ id: 'pm_test', email: 'owner@example.com' })
     window.sessionStorage.clear()
     vi.resetModules()
@@ -160,17 +164,42 @@ describe('customer portal', () => {
   })
 
   it('keeps details that could not be saved, ready to send again', async () => {
-    writeDraft({ ...PROFILE, email: 'owner@example.com' })
+    writeDraft(DRAFT)
     mockApi.account.mockResolvedValue({ ...CUSTOMER, profile: null })
-    mockApi.saveProfile.mockRejectedValueOnce(new Error('Storage is down'))
+    mockApi.finishSignup.mockRejectedValueOnce(new Error('Storage is down'))
     render(<App />)
     expect(await screen.findByText(/were not saved: Storage is down/)).toBeTruthy()
     expect(screen.getByLabelText('Business name').value).toBe('Acme')
+    expect(screen.getByLabelText('Product or service name').value).toBe('Tap repair')
+  })
+
+  it('adds and changes products, each with its own price', async () => {
+    const user = userEvent.setup()
+    const second = { ...priced(null), id: 'offering_9', name: 'Water heaters' }
+    mockApi.addOffering.mockResolvedValue({ profile: CUSTOMER.profile, offerings: [priced(2500), second] })
+    mockApi.saveOffering.mockResolvedValue({ profile: CUSTOMER.profile, offerings: [priced(2500), { ...second, name: 'Boilers' }] })
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Products and services' }))
+    expect(screen.getByText('You pay $25.00 per lead.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Add a product or service' }))
+    await user.type(screen.getByLabelText('Product or service name'), 'Water heaters')
+    await user.type(screen.getByLabelText('Product or service link'), 'https://example.com/w')
+    await user.type(screen.getByLabelText('Product or service description'), 'New heaters')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mockApi.addOffering).toHaveBeenCalledWith({ ...OFFERING, name: 'Water heaters', product_url: 'https://example.com/w', description: 'New heaters' })
+    expect(await screen.findByText(/We will send you a price per lead/)).toBeTruthy()
+    await user.click(screen.getAllByRole('button', { name: 'Change' })[1])
+    const name = screen.getByLabelText('Product or service name')
+    await user.clear(name)
+    await user.type(name, 'Boilers')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mockApi.saveOffering).toHaveBeenCalledWith('offering_9', { ...OFFERING, name: 'Boilers' })
+    expect(await screen.findByRole('heading', { name: 'Boilers' })).toBeTruthy()
   })
 
   it('shows total charges and hides nothing about each lead', async () => {
     mockApi.leads.mockResolvedValue({
-      leads: [{ id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'delivered', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '' }, answers: [] }],
+      leads: [{ id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'delivered', offering: 'Tap repair', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '' }, answers: [] }],
       charges: { total_cents: 2500, currency: 'usd', items: [{ lead_id: 'lead_1', date: '2026-12-20T12:00:00Z', status: 'succeeded', amount_cents: 2500, currency: 'usd' }] }
     })
     render(<App />)
@@ -180,13 +209,13 @@ describe('customer portal', () => {
 
   it('asks the customer to accept a new price and sends exactly the price shown', async () => {
     const user = userEvent.setup()
-    mockApi.account.mockResolvedValue({ ...CUSTOMER, price: { agreed_cents: 2500, offered_cents: 9092, currency: 'usd' } })
-    mockApi.acceptPrice.mockResolvedValue({ agreed_cents: 9092, offered_cents: null, currency: 'usd' })
+    mockApi.account.mockResolvedValue({ ...CUSTOMER, offerings: [priced(2500, 9092)] })
+    mockApi.acceptPrice.mockResolvedValue({ offerings: [priced(9092)] })
     render(<App />)
     expect(await screen.findByText(/You pay \$25\.00 now/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Accept $90.92 per lead' }))
-    expect(mockApi.acceptPrice).toHaveBeenCalledWith(9092)
-    expect(await screen.findByText('You pay $90.92 per lead.')).toBeTruthy()
+    expect(mockApi.acceptPrice).toHaveBeenCalledWith('offering_0', 9092)
+    expect(await screen.findByText('Tap repair: you pay $90.92 per lead.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Accept/ })).toBeNull()
   })
 
@@ -246,33 +275,72 @@ describe('staff portal', () => {
     expect(await screen.findByText(/spent \$0\.00 of \$200\.00/)).toBeTruthy()
   })
 
-  it('calculates a lead price from the market rate and ad spend, and sends the chosen one', async () => {
+  it('shows each product with its one form, ads and spend, and sends the price staff type in', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('confirm', () => true)
-    const customer = (result) => [{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', details: { location: 'Austin, TX', service_area: 'Within 25 miles of Austin, TX', website_url: 'https://ana.test', product_url: 'javascript:alert(1)', description: 'Emergency plumbing', limitations: 'No commercial jobs', extra_emails: [] }, forms: [], responses: [], leads: [],
-      pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: null, offered_cents: null, currency: 'usd' } } }]
     const result = { leads: 6, leads_needed: 5, market_cents: 9092, cost_per_lead_cents: 10000, needed_cents: 13000, uses_our_cost: true, above_market: true, suggested_cents: 13000 }
+    const ads = { data: { keywords: ['plumber austin'], negative_keywords: ['jobs'], ads: [1, 2, 3].map((number) => ({ number, headlines: [`Leaking tap ${number}`, 'Austin plumbing', 'Tell us more'], descriptions: ['Say what you need.', 'It is quick.'] })) } }
+    const offering = (id, name, more) => ({
+      id, name, description: `${name} for homes`, limitations: 'No commercial jobs', location: 'Austin, TX', service_area: 'Within 25 miles of Austin, TX', product_url: 'javascript:alert(1)',
+      ad_area: { name: '25 miles around Austin, TX' }, form: null, ads: null, results: { ad_spend_cents: 0, impressions: 0, clicks: 0 }, lead_count: 0, responses: [], leads: [],
+      launch_steps: [{ step: 'We set the lead price', done: false }],
+      pricing: { inputs: null, saved_at: null, result: null, price: { agreed_cents: null, offered_cents: null, currency: 'usd' } }, ...more
+    })
+    const form = { id: 'form_1', data: { status: 'published', version: 2, live_version: 1, heading: 'Need a plumber?' } }
     mockApi.leadMarketRates.mockResolvedValue({ source: 'LocaliQ', source_url: 'https://example.com', checked_on: '2026-12-22', industries: { 'Home and home improvement': 9092 } })
-    mockApi.customers.mockResolvedValueOnce(customer(null)).mockResolvedValue(customer(result))
-    mockApi.saveLeadPricing.mockResolvedValue({ result })
+    mockApi.customers.mockResolvedValue([{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', details: { website_url: 'https://ana.test', extra_emails: [] },
+      offerings: [offering('offering_0', 'Emergency plumbing', { form, ads, lead_count: 6, results: { ad_spend_cents: 60000, impressions: 1200, clicks: 80 },
+        launch_steps: [{ step: 'We set the lead price', done: true }], pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: 9000, offered_cents: null, currency: 'usd' } } }), offering('offering_9', 'Water heaters')] }])
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
-    await user.click(await screen.findByText('Price calculator'))
-    expect(screen.getByText('Within 25 miles of Austin, TX')).toBeTruthy()
-    expect(screen.getByText('No commercial jobs')).toBeTruthy()
+    const first = within(await screen.findByRole('region', { name: 'Emergency plumbing' }))
+    const second = within(screen.getByRole('region', { name: 'Water heaters' }))
     expect(screen.getByRole('link', { name: 'https://ana.test' })).toBeTruthy()
-    expect(screen.getByText('javascript:alert(1)').closest('a')).toBeNull()
-    await user.selectOptions(screen.getByLabelText(/Industry/), 'Home and home improvement')
-    await user.type(screen.getByLabelText(/Google Ads spend/), '600')
-    await user.click(screen.getByRole('button', { name: 'Calculate' }))
-    expect(mockApi.saveLeadPricing).toHaveBeenCalledWith('c1', { industry: 'Home and home improvement', market_rate_cents: null, ad_spend_cents: 60000, markup_percent: 30 })
-    expect(await screen.findByText(/cost more than the market rate/)).toBeTruthy()
-    const amount = screen.getByLabelText(/Price per lead/)
-    expect(amount.value).toBe('130.00')
-    await user.clear(amount)
-    await user.type(amount, '95')
-    await user.click(screen.getByRole('button', { name: 'Send price to customer' }))
-    expect(mockApi.setLeadPrice).toHaveBeenCalledWith('c1', 9500)
+    expect(first.getByText('javascript:alert(1)').closest('a')).toBeNull()
+    expect(first.getByText(/shown ·/).textContent).toBe('$600.00 · 1,200 times shown · 80 clicks · 6 leads · $100.00 per lead')
+    expect(first.getByText('https://api.example.com/f/form_1?ad=3')).toBeTruthy()
+    expect(first.getByText('Shown in: 25 miles around Austin, TX')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Waiting for a lead price' }).parentElement.textContent).toContain('Ana Plumbing, Water heaters')
+    expect(screen.queryByText('Ana Plumbing, Emergency plumbing')).toBeNull()
+    await user.click(first.getByRole('button', { name: 'Publish new version' }))
+    expect(mockApi.publishForm).toHaveBeenCalledWith('c1', 'form_1', true)
+    expect(second.getByText(/No form yet/)).toBeTruthy()
+
+    await user.type(second.getByLabelText(/Price per lead/), '95')
+    await user.click(second.getByRole('button', { name: 'Send price to customer' }))
+    expect(mockApi.setLeadPrice.mock.calls).toEqual([['c1', 'offering_9', 9500]])
+
+    const type = async (label, value) => { const input = first.getByLabelText(label); await user.clear(input); await user.type(input, value) }
+    await type(/Spent so far/, '725.50')
+    await type('Clicks', '95')
+    await user.click(first.getByRole('button', { name: 'Save totals' }))
+    expect(mockApi.saveAdResults.mock.calls).toEqual([['c1', 'offering_0', { ad_spend_cents: 72550, impressions: 1200, clicks: 95 }]])
+
+    await user.click(first.getByText('Help me choose a price'))
+    await user.selectOptions(first.getByLabelText(/Industry/), 'Home and home improvement')
+    await user.click(first.getByRole('button', { name: 'Calculate' }))
+    expect(mockApi.saveLeadPricing).toHaveBeenCalledWith('c1', 'offering_0', { industry: 'Home and home improvement', market_rate_cents: null, markup_percent: 30 })
+    expect(first.getByText(/cost more than the market rate/)).toBeTruthy()
     vi.unstubAllGlobals()
+  })
+
+  it('adds up spend and engagement for all ads, and loads another period', async () => {
+    const user = userEvent.setup()
+    const product = (name, more) => ({ customer_id: 'c1', offering_id: name, business_name: 'Ana Plumbing', name, ad_area: 'Texas', entered_at: null, ad_spend_cents: 0, impressions: 0, clicks: 0, visits: 0, responses: 0, leads: 0, ads: [], ...more })
+    mockApi.adAnalytics.mockImplementation(async (days) => ({
+      google_analytics: false, days: Array.from({ length: days }, (_, index) => ({ day: new Date(Date.UTC(2026, 10, index + 1)).toISOString().slice(0, 10), visits: 2, responses: 1, leads: 0 })),
+      products: [product('Leaks', { ad_spend_cents: 10000, impressions: 1000, clicks: 50, visits: 45, responses: 10, leads: 4, ads: [{ number: 1, headline: 'Leaking tap', visits: 40, responses: 10, leads: 4 }] }), product('Boilers', { ad_spend_cents: 5000, leads: 1 })]
+    }))
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Ad analytics' }))
+    const tile = async (label) => (await screen.findAllByText(label))[0].parentElement.textContent
+    expect(await tile('Spent on ads')).toContain('$150.00')
+    expect(await tile('Ad cost per lead')).toContain('$30.00')
+    expect(await tile('Clicks')).toContain('5.0% of times shown')
+    expect(screen.getByRole('img', { name: /Form visits: 60 in the last 30 days/ })).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: 'Ad 1: Leaking tap' })).toBeTruthy()
+    expect(screen.getAllByRole('rowheader', { name: 'Not from one of these ads' }).map((cell) => cell.parentElement.textContent)).toEqual(['Not from one of these ads500'])
+    await user.click(screen.getByRole('button', { name: '7 days' }))
+    expect(await screen.findByRole('img', { name: /Form visits: 14 in the last 7 days/ })).toBeTruthy()
   })
 })

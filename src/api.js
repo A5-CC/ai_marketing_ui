@@ -124,6 +124,9 @@ function send(method, path, body) {
   return request(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
 }
 
+// The server works out the location from place_id, so the text shown on screen is not sent.
+function withoutLocation({ location, ...offering }) { return offering }
+
 export const api = {
   usesCognito: Boolean(COGNITO_CLIENT_ID),
   signup: (email, password) => {
@@ -198,8 +201,10 @@ export const api = {
     return res.json()
   },
   account: () => request('/api/v1/account'),
-  // The server works out the location from place_id, so the text shown on screen is not sent.
-  saveProfile: ({ location, ...profile }) => send('PUT', '/api/v1/account/profile', profile),
+  finishSignup: ({ offering, ...business }) => send('POST', '/api/v1/account/signup', { ...business, offering: withoutLocation(offering) }),
+  saveProfile: (business) => send('PUT', '/api/v1/account/profile', business),
+  addOffering: (offering) => send('POST', '/api/v1/account/offerings', withoutLocation(offering)),
+  saveOffering: (id, offering) => send('PUT', `/api/v1/account/offerings/${id}`, withoutLocation(offering)),
   savePreferences: (preferences) => send('PUT', '/api/v1/account/preferences', preferences),
   requestExtraEmail: (email) => send('POST', '/api/v1/account/emails', { email }),
   confirmExtraEmail: (email, code) => send('POST', '/api/v1/account/emails/confirm', { email, code }),
@@ -207,7 +212,7 @@ export const api = {
   discontinue: () => send('POST', '/api/v1/account/discontinue'),
   resume: () => send('POST', '/api/v1/account/resume'),
   closeAccount: () => send('POST', '/api/v1/account/close', { confirm: 'DELETE' }),
-  acceptPrice: (cents) => send('POST', '/api/v1/account/price/accept', { amount_cents: cents }),
+  acceptPrice: (offeringId, cents) => send('POST', `/api/v1/account/offerings/${offeringId}/price/accept`, { amount_cents: cents }),
   card: () => request('/api/v1/account/card'),
   saveCard: (paymentMethodId) => send('PUT', '/api/v1/account/card', { payment_method_id: paymentMethodId }),
   confirmCard: (setupIntentId) => send('POST', '/api/v1/account/card/confirm', { setup_intent_id: setupIntentId }),
@@ -218,9 +223,12 @@ export const api = {
   deleteLogin: () => cognito.send(new DeleteUserCommand({ AccessToken: requireAccessToken() })),
   customers: () => request('/api/v1/admin/customers'),
   leadMarketRates: () => request('/api/v1/admin/lead-market-rates'),
-  saveLeadPricing: (customerId, inputs) => send('PUT', `/api/v1/admin/customers/${customerId}/pricing`, inputs),
-  setLeadPrice: (customerId, cents) => send('POST', `/api/v1/admin/customers/${customerId}/price`, { amount_cents: cents }),
-  createForm: (customerId) => send('POST', `/api/v1/admin/customers/${customerId}/forms`),
+  saveLeadPricing: (customerId, offeringId, inputs) => send('PUT', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/pricing`, inputs),
+  setLeadPrice: (customerId, offeringId, cents) => send('POST', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/price`, { amount_cents: cents }),
+  createForm: (customerId, offeringId) => send('POST', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/forms`),
+  writeAds: (customerId, offeringId) => send('POST', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/ads`),
+  saveAdResults: (customerId, offeringId, results) => send('PUT', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/ad-results`, results),
+  adAnalytics: (days) => send('GET', `/api/v1/admin/analytics?days=${days}`),
   previewForm: (customerId, formId) => request(`/api/v1/admin/customers/${customerId}/forms/${formId}/preview`),
   publishForm: (customerId, formId, publish) => send('POST', `/api/v1/admin/customers/${customerId}/forms/${formId}/${publish ? 'publish' : 'unpublish'}`),
   reviewResponse: (customerId, responseId, approve) => send('POST', `/api/v1/admin/customers/${customerId}/responses/${responseId}/review`, { approve }),

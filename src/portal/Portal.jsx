@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import { clearDraft, clearPendingCard, isCompleteDraft, profileFromDraft, readDraft, readPendingCard, sameEmail } from '../onboarding'
+import { clearDraft, clearPendingCard, isCompleteDraft, readDraft, readPendingCard, sameEmail, signupFrom } from '../onboarding'
 import CustomerPortal, { CUSTOMER_TABS } from './CustomerPortal'
 import StaffPortal, { STAFF_TABS } from './StaffPortal'
 import { storeCard } from './storeCard'
@@ -11,7 +11,7 @@ async function finishSignup(account) {
   const draft = readDraft()
   if (draft && sameEmail(draft.email, account.email) && isCompleteDraft(draft)) {
     try {
-      await api.saveProfile(profileFromDraft(draft))
+      await api.finishSignup(signupFrom(draft))
       clearDraft()
     } catch (err) { problems.push(`Your business details were not saved: ${err.message}`) }
   }

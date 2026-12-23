@@ -6,6 +6,9 @@ export function shortDate(value) {
   return new Date(value).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+export function count(number, name) {
+  return `${number.toLocaleString('en-US')} ${name}${number === 1 ? '' : 's'}`
+}
 
 export function toCents(value) {
   return Math.round(Number(value || 0) * 100)

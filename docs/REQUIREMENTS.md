@@ -24,7 +24,7 @@ Each side has its own ad system. Do not mix them.
 - R2.2 The folder has designated subfolders, including one holding **every automated email reply** we sent them.
 - R2.3 Anything that retrieves customer data, including the AI that writes replies, uses **only that customer's folder** and never another customer's.
 - R2.4 Only the email the customer signed up with can talk to us. Extra addresses must be added to that customer's account first (see R4.2).
-- R2.5 **Every email our system sends**, including replies inside a chain, ends with our name, `info@atom5engineering.com`, the link https://www.atom5engineering.com/marketing-portal and the Atom 5 logo.
+- R2.5 **Every email our system sends**, including replies inside a chain, ends with the Atom 5 logo and `www.atom5engineering.com` under it, and nothing else: no company name and no email address. The sender's name is just **Atom 5**.
 
 ## 3. Sign-up
 
@@ -34,6 +34,8 @@ Each side has its own ad system. Do not mix them.
 - R3.4 The business location is chosen from a list of real addresses and cities (US). Typed text that was not confirmed is never accepted.
 - R3.5 Staff (verified @atom5engineering.com logins) see **every customer's sign-up details** on the Customer leads page. Everyone else sees **only their own**, on their own account.
 - R3.6 After sign-up, the business gets a **welcome email** by name, from `info@atom5engineering.com`, which it can reply to with questions at any time.
+- R3.7 The sign-up form **is the customer's first product or service**. There is no separate step for it.
+- R3.8 **Staff get an email** when someone signs up, and when a customer adds a product or service. It asks them to set the lead price in the portal. It goes to everyone with an @atom5engineering.com login.
 
 ## 4. Customer account (after login)
 
@@ -43,17 +45,23 @@ Each side has its own ad system. Do not mix them.
 - R4.4 Customers can **discontinue** the service.
 - R4.5 Customers can **close the account**, which deletes their S3 folder, their card, and everything else.
 - R4.6 Customers see how much they have been charged: the total, and for which leads. This comes from S3.
+- R4.7 Customers can add **more products or services** in their portal, with the same questions as at sign-up, and change them later.
 
 ## 5. Lead generation (Google Ads)
 
-- R5.1 The Google ad leads to a form where people describe what they are looking for and leave their name, email and other contact details.
-- R5.2 The form is made **by an AI agent** from that customer's sign-up information, including their limitations. The page's HTML is agent-made too.
+- R5.1 The Google ad **links straight to our form**, never to the customer's own website. On the form people describe what they are looking for and leave their name, email and other contact details.
+- R5.2 The form is made **automatically, by an AI agent**, from what the customer filled in about that product or service, including their limitations and **their location**. The page's HTML is agent-made too.
 - R5.3 The form does **not** describe or market the business. It is a simple, neat, elegant form asking what the person is looking for.
 - R5.4 Each response comes back to our system, and an AI agent decides whether it matches that customer's sign-up information. The agent defines the match criteria.
 - R5.5 A match is a **lead**. On each lead: charge the customer's card, and email them the lead's details.
 - R5.6 Something reads the Google campaigns **periodically**, tracks responses, and records it all in S3. A change made directly in Google Ads must show up in our system.
 - R5.7 Forms, pages, criteria, responses, matches, leads and charges are all recorded in S3 in **one standard format**.
 - R5.8 Prompts will be tuned later, so keep them easy to change.
+- R5.9 Staff see **how much we have spent on ads for each form**. Customers do not see it.
+- R5.10 **One form per product or service, and a few ads per product or service** that all link to that one form.
+- R5.11 **The ads are shown where the customer said they work**: the address or city and the distance they entered for that product or service.
+- R5.12 **STRICT: no ad may start until staff have set the lead price** in the portal. The customer must also have accepted it, so a lead is never charged at a price they did not agree to.
+- R5.13 The portal has **ad analytics for staff**: overall spend and engagement, by product or service and by ad. The same is visible in **Google Analytics**, under the login info@atom5engineering.com.
 
 ## 6. Digital products (Atom 5 only)
 
@@ -85,4 +93,5 @@ Each side has its own ad system. Do not mix them.
 
 - R9.1 On the digital products page, staff set a limit on ad spend for each product.
 - R9.2 On the same page, staff set the price the product sells for.
-- R9.3 The leads side has a lead price calculator. How it works is documented in the private repo.
+- R9.3 The leads side has a lead price calculator. How it works is documented in the private repo. Since 2026-12-23 it is only a helper: see R9.4.
+- R9.4 Staff type the lead price in themselves, separately for each customer's product or service. Only @atom5engineering.com logins can see and use this; the customer sees the price they are offered. (Added 2026-12-23.)

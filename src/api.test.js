@@ -35,20 +35,21 @@ it('sends signup and verification directly to Cognito without storing the passwo
   await expect(api.signup('owner@example.com', 'SecretPassword1!')).rejects.toThrow(/wait a minute/)
 })
 
-it('sends the ID token and exact profile body to authenticated endpoints', async () => {
+it('sends the ID token and exact sign-up body to authenticated endpoints', async () => {
   const { api } = await import('./api')
   const token = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, email: 'owner@example.com' }))}.x`
   mocks.send.mockResolvedValue({ AuthenticationResult: { IdToken: token, AccessToken: 'access' } })
   const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
   vi.stubGlobal('fetch', fetchMock)
   await api.login('owner@example.com', 'SecretPassword1!')
-  const profile = { business_name: 'Acme', website_url: 'https://example.com', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', service_reach: '25' }
-  await api.saveProfile({ ...profile, location: 'Austin, TX' })
+  const business = { business_name: 'Acme', website_url: 'https://example.com' }
+  const offering = { name: 'Tap repair', product_url: 'https://example.com/p', description: 'Details', place_id: 'p1', service_reach: '25' }
+  await api.finishSignup({ ...business, offering: { ...offering, location: 'Austin, TX' } })
   await api.closeAccount()
   expect(fetchMock.mock.calls.map(([url, options]) => [options.method, url])).toEqual([
-    ['PUT', 'https://api.example.com/api/v1/account/profile'], ['POST', 'https://api.example.com/api/v1/account/close']
+    ['POST', 'https://api.example.com/api/v1/account/signup'], ['POST', 'https://api.example.com/api/v1/account/close']
   ])
-  expect(fetchMock.mock.calls[0][1]).toMatchObject({ body: JSON.stringify(profile), cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({ body: JSON.stringify({ ...business, offering }), cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
   await api.changePassword('SecretPassword1!', 'NewPassword12!')
   expect(mocks.send.mock.lastCall[0].input).toEqual({ AccessToken: 'access', PreviousPassword: 'SecretPassword1!', ProposedPassword: 'NewPassword12!' })
   expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('SecretPassword1!')

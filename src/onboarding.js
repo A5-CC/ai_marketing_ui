@@ -1,4 +1,5 @@
-export const emptyDraft = { email: '', business_name: '', website_url: '', product_url: '', description: '', place_id: '', location: '', service_reach: '', limitations: '' }
+export const emptyDraft = { email: '', business_name: '', website_url: '', name: '', product_url: '', description: '', place_id: '', location: '', service_reach: '', limitations: '' }
+const OFFERING_KEYS = ['name', 'product_url', 'description', 'place_id', 'location', 'service_reach', 'limitations']
 const draftKey = 'dpm_signup_business_draft'
 const cardKey = 'dpm_signup_card'
 
@@ -53,13 +54,16 @@ export function writeDraft(draft) {
 
 export function clearDraft() { forget(draftKey) }
 
-export function profileFromDraft(draft) {
-  const { email, ...profile } = { ...emptyDraft, ...draft }
-  return Object.fromEntries(Object.keys(emptyDraft).filter((key) => key !== 'email').map((key) => [key, profile[key]]))
-}
+const pick = (keys, values) => Object.fromEntries(keys.map((key) => [key, values?.[key] || '']))
+
+export function businessFrom(values) { return pick(['business_name', 'website_url'], values) }
+
+export function offeringFrom(values) { return pick(OFFERING_KEYS, values) }
+
+export function signupFrom(values) { return { ...businessFrom(values), offering: offeringFrom(values) } }
 
 export function isCompleteDraft(draft) {
-  return ['business_name', 'website_url', 'product_url', 'description', 'place_id', 'service_reach'].every((key) => draft[key]?.trim())
+  return ['business_name', 'website_url', 'name', 'product_url', 'description', 'place_id', 'service_reach'].every((key) => draft[key]?.trim())
 }
 
 export function sameEmail(a, b) {

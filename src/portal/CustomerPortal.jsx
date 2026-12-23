@@ -1,34 +1,35 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import BusinessFields from '../BusinessFields'
+import { BusinessFields, SignupFields } from '../BusinessFields'
 import CardDialog, { cardEntryEnabled, StripeMark } from '../CardEntry'
 import Dialog from '../Dialog'
 import { money, shortDate } from '../money'
-import { passwordError, profileFromDraft, readDraft, sameEmail } from '../onboarding'
+import { businessFrom, passwordError, readDraft, sameEmail, signupFrom } from '../onboarding'
+import Offerings from './Offerings'
 import { storeCard } from './storeCard'
 import { useAction } from './useAction'
 
-export const CUSTOMER_TABS = [['leads', 'Leads'], ['business', 'Business details'], ['emails', 'Emails and password'], ['card', 'Card'], ['service', 'Service']]
+export const CUSTOMER_TABS = [['leads', 'Leads'], ['offerings', 'Products and services'], ['business', 'Business details'], ['emails', 'Emails and password'], ['card', 'Card'], ['service', 'Service']]
 
 const LEAD_STATUS = { payment_failed: 'Waiting for a working card', awaiting_charge: 'Being processed' }
 const CHARGE_STATUS = { succeeded: 'Paid', failed: 'Not paid', pending: 'Processing' }
 const PREFERENCES = [['product_updates', 'Product updates'], ['campaign_reports', 'Campaign reports'], ['lead_alerts', 'Lead reminders'], ['billing_updates', 'Billing updates']]
 
-function PriceOffer({ account, onChange }) {
-  const { offered_cents: offered, agreed_cents: agreed, currency } = account.price
+function PriceOffer({ offering, account, onChange }) {
+  const { offered_cents: offered, agreed_cents: agreed, currency } = offering.price
   const { busy, run, message } = useAction()
   if (!offered) return null
   return (
-    <section className="card highlight" aria-label="Your price per lead">
-      <h2>Your price is {money(offered, currency)} per lead</h2>
+    <section className="card highlight" aria-label={`Price per lead for ${offering.name}`}>
+      <h2>{offering.name}: {money(offered, currency)} per lead</h2>
       <p>{agreed ? `You pay ${money(agreed, currency)} now, and that stays the same until you accept.` : 'We start finding you leads once you accept. Nothing is charged before then.'} After you accept, we charge your card this amount each time we send you a lead.</p>
       {message}
-      <button className="solid-button" type="button" disabled={busy} onClick={() => run(async () => onChange({ ...account, price: await api.acceptPrice(offered) }))}>Accept {money(offered, currency)} per lead</button>
+      <button className="solid-button" type="button" disabled={busy} onClick={() => run(async () => onChange({ ...account, ...await api.acceptPrice(offering.id, offered) }))}>Accept {money(offered, currency)} per lead</button>
     </section>
   )
 }
 
-function Leads({ price }) {
+function Leads({ offerings }) {
   const [data, setData] = useState(null)
   const { run, message } = useAction()
   useEffect(() => { run(async () => setData(await api.leads())) }, [])
@@ -43,7 +44,7 @@ function Leads({ price }) {
         {!leads.length && <p>No leads yet. We will email you as soon as someone matches what you offer.</p>}
         {leads.map((lead) => (
           <article className="record" key={lead.id}>
-            <div className="record-head"><strong>{lead.contact?.name || LEAD_STATUS[lead.status]}</strong><span>{shortDate(lead.date)}</span></div>
+            <div className="record-head"><strong>{lead.contact?.name || LEAD_STATUS[lead.status]}</strong><span>{lead.offering} · {shortDate(lead.date)}</span></div>
             <p>{lead.summary}</p>
             {lead.contact && <p><a href={`mailto:${lead.contact.email}`}>{lead.contact.email}</a>{lead.contact.phone && <> · <a href={`tel:${lead.contact.phone}`}>{lead.contact.phone}</a></>}</p>}
             {lead.answers && <details><summary>What they told us</summary><dl>{lead.answers.map((item) => <div key={item.question}><dt>{item.question}</dt><dd>{item.answer.join(', ') || 'No answer'}</dd></div>)}</dl></details>}
@@ -52,7 +53,7 @@ function Leads({ price }) {
       </section>
       <section className="card">
         <h2>Charges</h2>
-        {price.agreed_cents && <p>You pay {money(price.agreed_cents, price.currency)} per lead.</p>}
+        {offerings.filter(({ price }) => price.agreed_cents).map(({ id, name, price }) => <p key={id}>{name}: you pay {money(price.agreed_cents, price.currency)} per lead.</p>)}
         <p className="total"><span>Total charged</span><strong>{money(charges.total_cents, charges.currency)}</strong></p>
         {charges.items.length > 0 && (
           <div className="table-scroll"><table className="records">
@@ -65,26 +66,32 @@ function Leads({ price }) {
   )
 }
 
-function Business({ account, onChange }) {
+function CompleteSignup({ account, onChange }) {
   // Sign-up details that could not be saved are still in this browser, so nobody has to type them twice.
   const [values, setValues] = useState(() => {
     const draft = readDraft()
-    return profileFromDraft(account.profile || (sameEmail(draft?.email, account.email) ? draft : {}))
+    return sameEmail(draft?.email, account.email) ? draft : {}
   })
   const { busy, run, message } = useAction()
-
-  function submit(event) {
-    event.preventDefault()
-    run(async () => {
-      const profile = await api.saveProfile(values)
-      onChange({ ...account, profile })
-    }, 'Your details are saved.')
-  }
-
   return (
     <section className="card narrow">
-      <h2>{account.profile ? 'Business details' : 'Complete your business details'}</h2>
-      <form className="signup-form" onSubmit={submit}>
+      <h2>Complete your business details</h2>
+      <form className="signup-form" onSubmit={(event) => { event.preventDefault(); run(async () => onChange({ ...account, ...await api.finishSignup(signupFrom(values)) })) }}>
+        <SignupFields values={values} onChange={(changes) => setValues({ ...values, ...changes })} />
+        {message}
+        <button className="solid-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>
+      </form>
+    </section>
+  )
+}
+
+function Business({ account, onChange }) {
+  const [values, setValues] = useState(businessFrom(account.profile))
+  const { busy, run, message } = useAction()
+  return (
+    <section className="card narrow">
+      <h2>Business details</h2>
+      <form className="signup-form" onSubmit={(event) => { event.preventDefault(); run(async () => onChange({ ...account, profile: await api.saveProfile(values) }), 'Your details are saved.') }}>
         <BusinessFields values={values} onChange={(changes) => setValues({ ...values, ...changes })} />
         {message}
         <button className="solid-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>
@@ -268,16 +275,22 @@ function Service({ account, onChange, onLogOut }) {
 }
 
 function Tab({ tab, account, onChange, onLogOut }) {
-  if (!account.profile) return <Business account={account} onChange={onChange} />
+  if (!account.profile) return <CompleteSignup account={account} onChange={onChange} />
+  if (tab === 'offerings') return <Offerings account={account} onChange={onChange} />
   if (tab === 'business') return <Business account={account} onChange={onChange} />
   if (tab === 'card') return <Card account={account} />
   if (tab === 'service') return <Service account={account} onChange={onChange} onLogOut={onLogOut} />
   if (tab === 'emails') {
     return <div className="two-columns"><ExtraEmails account={account} onChange={onChange} /><LoginEmail account={account} onLogOut={onLogOut} /><Password /><Preferences account={account} onChange={onChange} /></div>
   }
-  return <Leads price={account.price} />
+  return <Leads offerings={account.offerings} />
 }
 
 export default function CustomerPortal(props) {
-  return <><PriceOffer account={props.account} onChange={props.onChange} /><Tab {...props} /></>
+  return (
+    <>
+      {props.account.offerings.map((offering) => <PriceOffer key={offering.id} offering={offering} account={props.account} onChange={props.onChange} />)}
+      <Tab {...props} />
+    </>
+  )
 }

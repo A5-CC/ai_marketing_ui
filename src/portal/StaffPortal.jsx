@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { api, API_BASE_URL } from '../api'
-import Dialog from '../Dialog'
+import { api } from '../api'
 import { shortDate } from '../money'
-import LeadPriceCalculator from './LeadPriceCalculator'
+import Analytics from './Analytics'
+import LeadPrice from './LeadPrice'
 import MarketIdeas from './MarketIdeas'
+import { AdResults, OfferingAds, OfferingForm } from './OfferingAds'
 import ProductWorkspace from './ProductWorkspace'
 import { useAction } from './useAction'
 
-export const STAFF_TABS = [['products', 'Digital products'], ['leads', 'Customer leads']]
+export const STAFF_TABS = [['products', 'Digital products'], ['leads', 'Customer leads'], ['analytics', 'Ad analytics']]
 
-const FORM_STATUS = { draft: 'Draft', published: 'Live', unpublished: 'Taken down' }
 const RESPONSE_STATUS = { received: 'Not checked yet', needs_review: 'Needs your review', match: 'Lead', no_match: 'Not a match', spam: 'Spam', duplicate: 'Duplicate', service_stopped: 'Service stopped' }
 const LEAD_STATUS = { awaiting_charge: 'Waiting to be charged', payment_failed: 'Card declined', paid: 'Paid, email not sent', delivered: 'Paid and sent' }
 
@@ -18,54 +18,32 @@ function WebLink({ url }) {
   return /^https?:\/\//i.test(url || '') ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : url || 'Not given'
 }
 
-function SignupDetails({ details }) {
-  const rows = [
-    ['Address or city', details.location], ['Where they work', details.service_area],
-    ['Website', <WebLink url={details.website_url} />], ['Product or service to advertise', <WebLink url={details.product_url} />],
-    ['What they offer', details.description], ['What they cannot or do not do', details.limitations],
-    ['Other emails that can reach us', details.extra_emails?.join(', ') || 'None'],
-    ['Signed up', shortDate(details.created_at)], ['Last changed', shortDate(details.updated_at)]
-  ]
-  return (
-    <>
-      <h3>Sign-up details</h3>
-      <dl className="signup-details">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not given'}</dd></div>)}</dl>
-    </>
-  )
+function Details({ rows }) {
+  return <dl className="signup-details">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not given'}</dd></div>)}</dl>
 }
 
-function Customer({ customer, rates, onReload }) {
-  const [preview, setPreview] = useState('')
+function Offering({ customer, offering, rates, onReload }) {
   const { busy, run, message } = useAction()
   const act = (work, done) => run(async () => { await work(); await onReload() }, done)
-  const waiting = customer.responses.filter((item) => ['received', 'needs_review'].includes(item.data.status))
+  const waiting = offering.responses.filter((item) => ['received', 'needs_review'].includes(item.data.status))
 
   return (
-    <section className="card">
-      <div className="record-head"><div><h2>{customer.business_name}</h2><p>{customer.email}{customer.service !== 'active' && ' · Service stopped'}</p></div>
-        <button className="outline-button" type="button" disabled={busy} onClick={() => act(() => api.createForm(customer.id), 'New form created.')}>{busy ? 'Working…' : 'Create form with AI'}</button></div>
+    <section className="offering" aria-label={offering.name}>
+      <h3>{offering.name}</h3>
+      <Details rows={[
+        ['What they offer', offering.description], ['What they cannot or do not do', offering.limitations],
+        ['Address or city', offering.location], ['Where they work', offering.service_area],
+        ['Their web page for it', <WebLink url={offering.product_url} />], ['Added', shortDate(offering.created_at)], ['Last changed', shortDate(offering.updated_at)]
+      ]} />
+
+      <LeadPrice customer={customer} offering={offering} rates={rates} onReload={onReload} />
+
+      <OfferingForm customer={customer} offering={offering} busy={busy} run={run} act={act} />
+      <OfferingAds customer={customer} offering={offering} busy={busy} act={act} />
+      <AdResults customer={customer} offering={offering} busy={busy} act={act} />
       {message}
 
-      <SignupDetails details={customer.details} />
-      <LeadPriceCalculator customer={customer} rates={rates} onReload={onReload} />
-
-      <h3>Forms</h3>
-      {!customer.forms.length && <p>No forms yet.</p>}
-      {customer.forms.map((form) => {
-        const live = form.data.status === 'published'
-        return (
-          <div className="record" key={form.id}>
-            <div className="record-head"><strong>{form.data.design.heading}</strong><span>{FORM_STATUS[form.data.status]}</span></div>
-            {live && <p className="breakable">Google ad link: {API_BASE_URL}/f/{form.id}</p>}
-            <div className="button-row">
-              <button className="link-button" type="button" disabled={busy} onClick={() => run(async () => setPreview((await api.previewForm(customer.id, form.id)).html))}>Preview</button>
-              <button className="link-button" type="button" disabled={busy} onClick={() => act(() => api.publishForm(customer.id, form.id, !live))}>{live ? 'Take down' : 'Publish'}</button>
-            </div>
-          </div>
-        )
-      })}
-
-      {waiting.length > 0 && <h3>Waiting for your review</h3>}
+      {waiting.length > 0 && <h4>Waiting for your review</h4>}
       {waiting.map((item) => (
         <div className="record" key={item.id}>
           <div className="record-head"><strong>{item.data.contact.name}</strong><span>{RESPONSE_STATUS[item.data.status]} · {shortDate(item.created_at)}</span></div>
@@ -79,16 +57,30 @@ function Customer({ customer, rates, onReload }) {
         </div>
       ))}
 
-      <h3>Leads</h3>
-      {!customer.leads.length && <p>No leads yet.</p>}
-      {customer.leads.map((lead) => (
+      <h4>Leads</h4>
+      {!offering.leads.length && <p>No leads yet.</p>}
+      {offering.leads.map((lead) => (
         <div className="record" key={lead.id}>
           <div className="record-head"><strong>{lead.data.contact.name}</strong><span>{LEAD_STATUS[lead.data.status]} · {shortDate(lead.created_at)}</span></div>
           <p>{lead.data.summary}</p>
           {lead.data.status !== 'delivered' && <button className="link-button" type="button" disabled={busy} onClick={() => act(() => api.deliverLead(customer.id, lead.id))}>{lead.data.status === 'paid' ? 'Send email again' : 'Try the charge again'}</button>}
         </div>
       ))}
-      {preview && <Dialog title="Form preview" wide onClose={() => setPreview('')}><iframe className="form-preview" title="Form preview" sandbox="" srcDoc={preview} /></Dialog>}
+    </section>
+  )
+}
+
+function Customer({ customer, rates, onReload }) {
+  const { details } = customer
+  return (
+    <section className="card">
+      <h2>{customer.business_name}</h2>
+      <Details rows={[
+        ['Login email', customer.email], ['Other emails that can reach us', details.extra_emails?.join(', ') || 'None'], ['Website', <WebLink url={details.website_url} />],
+        ['Service', customer.service === 'active' ? 'On' : 'Stopped'], ['Signed up', shortDate(details.created_at)]
+      ]} />
+      {!customer.offerings.length && <p>No products or services yet.</p>}
+      {customer.offerings.map((offering) => <Offering key={offering.id} customer={customer} offering={offering} rates={rates} onReload={onReload} />)}
     </section>
   )
 }
@@ -102,10 +94,18 @@ function CustomerLeads() {
 
   if (!customers) return message || <p className="loading" role="status">Loading customers…</p>
   if (!customers.length) return <section className="card"><h2>No customers yet</h2><p>Businesses appear here once they sign up and verify their email.</p></section>
-  return customers.map((customer) => <Customer key={customer.id} customer={customer} rates={rates} onReload={load} />)
+  const unpriced = customers.flatMap((customer) => customer.offerings
+    .filter(({ pricing: { price } }) => !price.agreed_cents && !price.offered_cents).map(({ id, name }) => ({ key: `${customer.id}/${id}`, name: `${customer.business_name}, ${name}` })))
+  return (
+    <>
+      {unpriced.length > 0 && <section className="card highlight"><h2>Waiting for a lead price</h2><ul>{unpriced.map(({ key, name }) => <li key={key}>{name}</li>)}</ul><p className="fine-print">Their ads cannot start until you set the price below and the customer accepts it.</p></section>}
+      {customers.map((customer) => <Customer key={customer.id} customer={customer} rates={rates} onReload={load} />)}
+    </>
+  )
 }
 
 export default function StaffPortal({ tab }) {
   if (tab === 'leads') return <CustomerLeads />
+  if (tab === 'analytics') return <Analytics />
   return <><ProductWorkspace /><MarketIdeas /></>
 }

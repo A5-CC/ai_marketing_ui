@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import BusinessFields from './BusinessFields'
+import { SignupFields } from './BusinessFields'
 import CardDialog, { cardEntryEnabled, StripeMark } from './CardEntry'
 import { clearPendingCard, emptyDraft, isCompanyEmail, passwordError, readDraft, readPendingCard, sameEmail, writeDraft, writePendingCard } from './onboarding'
 import Portal from './portal/Portal'
@@ -312,7 +312,7 @@ function SignupPage({ onBack, onVerify, onLogin }) {
               Email address
               <input required type="email" autoComplete="email" value={formData.email} onChange={(event) => update({ email: event.target.value })} placeholder="you@yourbusiness.com" />
             </label>
-            <BusinessFields values={formData} onChange={update} />
+            <SignupFields values={formData} onChange={update} />
             <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required /></label>
             <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} required /></label>
             <p className="fine-print">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
