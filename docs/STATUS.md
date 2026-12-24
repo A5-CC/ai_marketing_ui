@@ -1,8 +1,10 @@
 # Status
 
 Last updated 2026-12-23. What must be built is in `REQUIREMENTS.md`. The full status, including server
-setup, go-live steps and open risks, is in the private `AI_MARKETING` repo. **This repo is public**: keep
+setup, go-live steps, open risks and the handover notes for a new session, is in the private `AI_MARKETING` repo. **This repo is public**: keep
 prices, formulas, AWS details, security gaps and customer names out of it.
+
+Everything under "Built and tested" is live. If a change also needs a newer server, the server is pushed first.
 
 ## Built and tested
 
@@ -17,7 +19,7 @@ prices, formulas, AWS details, security gaps and customer names out of it.
 | Whether a product or service is active, waiting for a price, waiting for an answer, or declined (R9.5) | `src/portal/ProductStatus.jsx` |
 | Staff: digital products with sale price, ad spend limit and ad drafts | `src/portal/ProductWorkspace.jsx` |
 | Staff: every customer with their details; for each product or service the lead price, its one form, its ads and target area, what is missing before the ads can start, ad spend, review, leads (R5.9 to R5.12, R9.4) | `src/portal/StaffPortal.jsx`, `src/portal/OfferingAds.jsx`, `src/portal/LeadPrice.jsx` |
-| Staff: ad analytics, spend and engagement overall, by day, by product or service and by ad (R5.13) | `src/portal/Analytics.jsx`, `src/portal/DailyBars.jsx` |
+| Staff: ad analytics inside each customer on the Customer leads tab: totals, by product or service, by ad and by day (R5.13) | `src/portal/Analytics.jsx`, `src/portal/DailyBars.jsx` |
 
 ## Not built
 

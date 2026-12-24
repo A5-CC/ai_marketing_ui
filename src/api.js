@@ -228,7 +228,7 @@ export const api = {
   createForm: (customerId, offeringId) => send('POST', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/forms`),
   writeAds: (customerId, offeringId) => send('POST', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/ads`),
   saveAdResults: (customerId, offeringId, results) => send('PUT', `/api/v1/admin/customers/${customerId}/offerings/${offeringId}/ad-results`, results),
-  adAnalytics: (days) => send('GET', `/api/v1/admin/analytics?days=${days}`),
+  adAnalytics: () => send('GET', '/api/v1/admin/analytics'),
   previewForm: (customerId, formId) => request(`/api/v1/admin/customers/${customerId}/forms/${formId}/preview`),
   publishForm: (customerId, formId, publish) => send('POST', `/api/v1/admin/customers/${customerId}/forms/${formId}/${publish ? 'publish' : 'unpublish'}`),
   reviewResponse: (customerId, responseId, approve) => send('POST', `/api/v1/admin/customers/${customerId}/responses/${responseId}/review`, { approve }),

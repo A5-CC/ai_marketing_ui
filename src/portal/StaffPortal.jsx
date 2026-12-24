@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { money, shortDate } from '../money'
-import Analytics from './Analytics'
+import { AllAds, CustomerAnalytics } from './Analytics'
 import LeadPrice from './LeadPrice'
 import LeadRecord from './LeadRecord'
 import MarketIdeas from './MarketIdeas'
@@ -10,7 +10,7 @@ import ProductStatus from './ProductStatus'
 import ProductWorkspace from './ProductWorkspace'
 import { useAction } from './useAction'
 
-export const STAFF_TABS = [['products', 'Digital products'], ['leads', 'Customer leads'], ['analytics', 'Ad analytics']]
+export const STAFF_TABS = [['products', 'Digital products'], ['leads', 'Customer leads']]
 
 const RESPONSE_STATUS = { received: 'Not checked yet', needs_review: 'Needs your review', match: 'Lead', no_match: 'Not a match', spam: 'Spam', duplicate: 'Duplicate', service_stopped: 'Service stopped' }
 const LEAD_STATUS = { awaiting_charge: 'Waiting to be charged', payment_failed: 'Card declined', paid: 'Paid, email not sent', delivered: 'Paid and sent' }
@@ -70,7 +70,7 @@ function Offering({ customer, offering, rates, onReload }) {
   )
 }
 
-function Customer({ customer, rates, onReload }) {
+function Customer({ customer, analytics, rates, onReload }) {
   const { details } = customer
   return (
     <section className="card">
@@ -80,6 +80,7 @@ function Customer({ customer, rates, onReload }) {
         ['Service', customer.service === 'active' ? 'On' : 'Stopped'], ['Signed up', shortDate(details.created_at)]
       ]} />
       {!customer.offerings.length && <p>No products or services yet.</p>}
+      {analytics?.length > 0 && <CustomerAnalytics products={analytics} />}
       {customer.offerings.map((offering) => <Offering key={offering.id} customer={customer} offering={offering} rates={rates} onReload={onReload} />)}
     </section>
   )
@@ -89,7 +90,11 @@ function CustomerLeads() {
   const [customers, setCustomers] = useState(null)
   const { run, message } = useAction()
   const [rates, setRates] = useState(null)
-  const load = async () => setCustomers(await api.customers())
+  const [ads, setAds] = useState(null)
+  const adsAction = useAction()
+  // The analytics take longer to add up, so the customers do not wait for them.
+  const loadAds = () => adsAction.run(async () => setAds(await api.adAnalytics()))
+  const load = async () => { loadAds(); setCustomers(await api.customers()) }
   useEffect(() => { run(async () => { setRates(await api.leadMarketRates()); await load() }) }, [])
 
   if (!customers) return message || <p className="loading" role="status">Loading customers…</p>
@@ -100,13 +105,14 @@ function CustomerLeads() {
   return (
     <>
       {unpriced.length > 0 && <section className="card highlight"><h2>Waiting for a lead price</h2><ul>{unpriced.map(({ key, name }) => <li key={key}>{name}</li>)}</ul><p className="fine-print">Their ads cannot start until you set the price below and the customer accepts it.</p></section>}
-      {customers.map((customer) => <Customer key={customer.id} customer={customer} rates={rates} onReload={load} />)}
+      {adsAction.message}
+      {ads && <AllAds products={ads.products} connected={ads.google_analytics} />}
+      {customers.map((customer) => <Customer key={customer.id} customer={customer} analytics={ads?.products.filter((item) => item.customer_id === customer.id)} rates={rates} onReload={load} />)}
     </>
   )
 }
 
 export default function StaffPortal({ tab }) {
   if (tab === 'leads') return <CustomerLeads />
-  if (tab === 'analytics') return <Analytics />
   return <><ProductWorkspace /><MarketIdeas /></>
 }

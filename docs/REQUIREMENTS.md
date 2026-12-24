@@ -61,7 +61,7 @@ Each side has its own ad system. Do not mix them.
 - R5.10 **One form per product or service, and a few ads per product or service** that all link to that one form.
 - R5.11 **The ads are shown where the customer said they work**: the address or city and the distance they entered for that product or service.
 - R5.12 **STRICT: no ad may start until staff have set the lead price** in the portal. The customer must also have accepted it, so a lead is never charged at a price they did not agree to.
-- R5.13 The portal has **ad analytics for staff**: overall spend and engagement, by product or service and by ad. The same is visible in **Google Analytics**, under the login info@atom5engineering.com.
+- R5.13 The portal has **ad analytics for staff**: spend and engagement **for each customer, by product or service** and by ad, on the **Customer leads tab**. There is no separate analytics tab. (Changed 2026-12-23.) The same is visible in **Google Analytics**, under the login info@atom5engineering.com.
 - R5.14 The email about a new lead **does not say what the lead cost**. The lead and its cost are listed in the customer's portal, and in the portal of the @atom5engineering.com logins. (Added 2026-12-23.)
 
 ## 6. Digital products (Atom 5 only)

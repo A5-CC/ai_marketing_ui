@@ -866,7 +866,7 @@ body::before {
 .calculator { margin-top: 16px; padding: 16px; border: 1px solid #333; border-radius: 8px; }
 .calculator > summary { cursor: pointer; }
 .calculator > :not(summary) { margin-top: 16px; }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; margin: 0; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 16px; margin: 0; }
 .signup-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 24px; margin: 12px 0 24px; }
 .signup-details dt { color: #b5b5b5; font-size: 13px; }
 .signup-details dd { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
@@ -892,9 +892,12 @@ a.outline-button { display: inline-block; text-decoration: none; }
 .records.numbers small { display: block; color: #b5b5b5; }
 .records.numbers .sub-row :is(th, td) { color: #b5b5b5; font-size: 13px; border-top-color: #262626; }
 .records.numbers .sub-row th { padding-left: 16px; }
-.periods { display: flex; gap: 8px; }
+.periods { display: flex; flex-wrap: wrap; gap: 8px; }
+.periods select { max-width: 260px; padding: 8px 10px; border: 1px solid #666; border-radius: 5px; background: #1b1b1b; color: #fff; font: 400 14px 'Roboto', sans-serif; }
+.daily-head { margin-top: 24px; align-items: center; }
+.daily-head h4 { margin: 0; }
 .periods .active { background: #fff; color: #000; }
-.daily-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 28px; margin-top: 12px; }
+.daily-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 28px; margin-top: 12px; }
 .daily-bars { margin: 0; min-width: 0; }
 .daily-bars figcaption { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .daily-bars figcaption strong { font-size: 1.4rem; font-weight: 300; font-variant-numeric: tabular-nums; }

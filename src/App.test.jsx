@@ -347,23 +347,36 @@ describe('staff portal', () => {
     vi.unstubAllGlobals()
   })
 
-  it('adds up spend and engagement for all ads, and loads another period', async () => {
+  it('shows the ad analytics of each customer by product, on the Customer leads tab', async () => {
     const user = userEvent.setup()
-    const product = (name, more) => ({ customer_id: 'c1', offering_id: name, business_name: 'Ana Plumbing', name, ad_area: 'Texas', entered_at: null, ad_spend_cents: 0, impressions: 0, clicks: 0, visits: 0, responses: 0, leads: 0, ads: [], ...more })
-    mockApi.adAnalytics.mockImplementation(async (days) => ({
-      google_analytics: false, days: Array.from({ length: days }, (_, index) => ({ day: new Date(Date.UTC(2026, 10, index + 1)).toISOString().slice(0, 10), visits: 2, responses: 1, leads: 0 })),
-      products: [product('Leaks', { ad_spend_cents: 10000, impressions: 1000, clicks: 50, visits: 45, responses: 10, leads: 4, ads: [{ number: 1, headline: 'Leaking tap', visits: 40, responses: 10, leads: 4 }] }), product('Boilers', { ad_spend_cents: 5000, leads: 1 })]
-    }))
+    const days = (visits) => Array.from({ length: 90 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, index + 1)).toISOString().slice(0, 10), visits, responses: 1, leads: 0 }))
+    const product = (customer, name, more) => ({ customer_id: customer, offering_id: name, name, ad_area: 'Texas', entered_at: null, ad_spend_cents: 0, impressions: 0, clicks: 0, visits: 0, responses: 0, leads: 0, ads: [], days: days(0), ...more })
+    const customer = (id, name) => ({ id, business_name: name, email: `${id}@x.test`, service: 'active', details: { extra_emails: [] }, offerings: [] })
+    mockApi.leadMarketRates.mockResolvedValue({ industries: {} })
+    mockApi.customers.mockResolvedValue([customer('c1', 'Ana Plumbing'), customer('c2', 'Ben Bakery'), customer('c3', 'New Shop')])
+    mockApi.adAnalytics.mockResolvedValue({ google_analytics: false, products: [
+      product('c1', 'Leaks', { ad_spend_cents: 10000, impressions: 1000, clicks: 50, visits: 45, responses: 10, leads: 4, days: days(2), ads: [{ number: 1, headline: 'Leaking tap', visits: 40, responses: 10, leads: 4 }] }),
+      product('c1', 'Boilers', { ad_spend_cents: 5000, leads: 1, days: days(3) }), product('c2', 'Cakes', { ad_spend_cents: 700 })] })
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Ad analytics' }))
-    const tile = async (label) => (await screen.findAllByText(label))[0].parentElement.textContent
-    expect(await tile('Spent on ads')).toContain('$150.00')
-    expect(await tile('Ad cost per lead')).toContain('$30.00')
-    expect(await tile('Clicks')).toContain('5.0% of times shown')
-    expect(screen.getByRole('img', { name: /Form visits: 60 in the last 30 days/ })).toBeTruthy()
-    expect(screen.getByRole('rowheader', { name: 'Ad 1: Leaking tap' })).toBeTruthy()
-    expect(screen.getAllByRole('rowheader', { name: 'Not from one of these ads' }).map((cell) => cell.parentElement.textContent)).toEqual(['Not from one of these ads500'])
-    await user.click(screen.getByRole('button', { name: '7 days' }))
-    expect(await screen.findByRole('img', { name: /Form visits: 14 in the last 7 days/ })).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
+    expect(screen.queryByRole('button', { name: 'Ad analytics' })).toBeNull()
+    const card = async (name) => within((await screen.findByRole('heading', { name })).closest('section'))
+    const tile = (area, label) => area.getAllByText(label)[0].parentElement.textContent
+    expect(tile(await card(/All customers/), 'Spent on ads')).toContain('$157.00')
+    const ana = await card('Ana Plumbing')
+    expect(tile(ana, 'Spent on ads')).toContain('$150.00')
+    expect(tile(ana, 'Ad cost per lead')).toContain('$30.00')
+    expect(tile(ana, 'Clicks')).toContain('5.0% of times shown')
+    expect(ana.getByRole('rowheader', { name: 'Ad 1: Leaking tap' })).toBeTruthy()
+    expect(ana.getAllByRole('rowheader', { name: 'Not from one of these ads' }).map((cell) => cell.parentElement.textContent)).toEqual(['Not from one of these ads500'])
+    expect(ana.queryByText('Cakes')).toBeNull()
+    expect(ana.getByRole('img', { name: /Form visits: 150 in the last 30 days/ })).toBeTruthy()
+    await user.selectOptions(ana.getByLabelText('Product or service'), 'Boilers')
+    await user.click(ana.getByRole('button', { name: '7 days' }))
+    expect(ana.getByRole('img', { name: /Form visits: 21 in the last 7 days/ })).toBeTruthy()
+    const ben = await card('Ben Bakery')
+    expect(tile(ben, 'Spent on ads')).toContain('$7.00')
+    expect(ben.queryByLabelText('Product or service')).toBeNull()
+    expect((await card('New Shop')).queryByText('Ad analytics')).toBeNull()
   })
 })
