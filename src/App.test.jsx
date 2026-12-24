@@ -339,7 +339,9 @@ describe('staff portal', () => {
     expect(screen.getByRole('link', { name: 'https://ana.test' })).toBeTruthy()
     expect(first.getByText('javascript:alert(1)').closest('a')).toBeNull()
     expect(first.getByText(/shown ·/).textContent).toBe('$600.00 · 1,200 times shown · 80 clicks · 6 leads · $100.00 per lead')
-    expect(first.getByText('https://forms.example.com/f/form_1?ad=3')).toBeTruthy()
+    for (const link of ['https://forms.example.com/f/form_1', 'https://forms.example.com/f/form_1?ad=3']) {
+      expect(first.getByText(link).closest('a').getAttribute('href')).toBe(link)
+    }
     expect(first.getByText('Shown in: 25 miles around Austin, TX')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Waiting for a lead price' }).parentElement.textContent).toContain('Ana Plumbing, Water heaters')
     expect(screen.queryByText('Ana Plumbing, Emergency plumbing')).toBeNull()

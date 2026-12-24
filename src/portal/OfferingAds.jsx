@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import Dialog from '../Dialog'
 import { count, dollars, money, toCents } from '../money'
+import WebLink from './WebLink'
 
 const FORM_STATUS = { draft: 'Not live yet', published: 'Live', unpublished: 'Taken down' }
 
@@ -20,7 +21,7 @@ export function OfferingForm({ customer, offering, busy, run, act }) {
         <>
           <p>{form.data.heading}</p>
           {waiting && <p><strong>A new version is waiting for you.</strong> People still see the old one until you publish it.</p>}
-          {live && <p className="breakable">Form link: {offering.form_link}</p>}
+          {live && <p className="breakable">Form link: <WebLink url={offering.form_link} /></p>}
           <div className="button-row">
             <button className="link-button" type="button" disabled={busy} onClick={() => run(async () => setPreview((await api.previewForm(customer.id, form.id)).html))}>Preview</button>
             {(!live || waiting) && <button className="link-button" type="button" disabled={busy} onClick={() => publish(true)}>{waiting ? 'Publish new version' : 'Publish'}</button>}
@@ -34,6 +35,11 @@ export function OfferingForm({ customer, offering, busy, run, act }) {
       {preview && <Dialog title="Form preview" wide onClose={() => setPreview('')}><iframe className="form-preview" title="Form preview" sandbox="" srcDoc={preview} /></Dialog>}
     </>
   )
+}
+
+// A form that is not live only shows "This form is closed", so its link cannot be clicked yet.
+function AdLink({ url, live }) {
+  return live ? <WebLink url={url} /> : `${url} (works once the form is live)`
 }
 
 export function OfferingAds({ customer, offering, busy, act }) {
@@ -51,7 +57,7 @@ export function OfferingAds({ customer, offering, busy, act }) {
               <p>{ad.descriptions.slice(0, 2).join(' ')}</p>
               <details><summary>All lines and the link</summary>
                 <ul>{[...ad.headlines, ...ad.descriptions].map((line) => <li key={line}>{line}</li>)}</ul>
-                <p className="breakable">{form ? `${offering.form_link}?ad=${ad.number}` : 'The link appears once there is a form.'}</p>
+                <p className="breakable">{form ? <AdLink url={`${offering.form_link}?ad=${ad.number}`} live={form.data.status === 'published'} /> : 'The link appears once there is a form.'}</p>
               </details>
             </div>
           ))}

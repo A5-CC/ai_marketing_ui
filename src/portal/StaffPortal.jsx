@@ -9,16 +9,12 @@ import { AdResults, OfferingAds, OfferingForm } from './OfferingAds'
 import ProductStatus from './ProductStatus'
 import ProductWorkspace from './ProductWorkspace'
 import { useAction } from './useAction'
+import WebLink from './WebLink'
 
 export const STAFF_TABS = [['products', 'Digital products'], ['leads', 'Customer leads']]
 
 const RESPONSE_STATUS = { received: 'Not checked yet', needs_review: 'Needs your review', match: 'Lead', no_match: 'Not a match', spam: 'Spam', duplicate: 'Duplicate', service_stopped: 'Service stopped' }
 const LEAD_STATUS = { awaiting_charge: 'Waiting to be charged', payment_failed: 'Card declined', paid: 'Paid, email not sent', delivered: 'Paid and sent' }
-
-// Customers type these addresses, so only a normal web address becomes a link.
-function WebLink({ url }) {
-  return /^https?:\/\//i.test(url || '') ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : url || 'Not given'
-}
 
 function Details({ rows }) {
   return <dl className="signup-details">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not given'}</dd></div>)}</dl>
