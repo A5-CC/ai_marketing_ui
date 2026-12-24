@@ -9,7 +9,9 @@ import { clearDraft, clearPendingCard, readDraft, readPendingCard, writeDraft, w
 const mockApi = vi.hoisted(() => {
   const names = ['getToken', 'getEmail', 'signup', 'confirmSignup', 'resendConfirmation', 'login', 'completeNewPassword', 'forgotPassword', 'confirmPasswordReset', 'logout',
     'account', 'finishSignup', 'saveProfile', 'addOffering', 'saveOffering', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
-    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'putAdsOnGoogle', 'changeAdBudget', 'resendAds', 'startAds', 'pauseAds', 'syncGoogleAds', 'adAnalytics', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
+    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'putAdsOnGoogle', 'changeAdBudget', 'resendAds', 'startAds', 'pauseAds', 'syncGoogleAds', 'adAnalytics',
+    'ideas', 'makeProduct', 'removeIdea', 'restoreIdea', 'products', 'product', 'productFile', 'productPage', 'saveProductSales', 'useProductVersion', 'retryProduct', 'publishProduct', 'unpublishProduct',
+    'removeProduct', 'restoreProduct', 'campaigns', 'createCampaign', 'launchCampaign', 'stopCampaign', 'productChat', 'askProductChat', 'newProductChat']
   return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
 })
 vi.mock('./api', () => ({ api: mockApi, API_BASE_URL: 'https://api.example.com' }))
@@ -44,9 +46,11 @@ beforeEach(() => {
   mockApi.getToken.mockReturnValue('')
   mockApi.account.mockResolvedValue(CUSTOMER)
   mockApi.leads.mockResolvedValue(NO_LEADS)
-  mockApi.getIdeas.mockResolvedValue([])
-  mockApi.adminProducts.mockResolvedValue([])
-  mockApi.adminCampaigns.mockResolvedValue([])
+  mockApi.ideas.mockResolvedValue({ ideas: [], removed: [] })
+  mockApi.products.mockResolvedValue({ products: [], removed: [], ads_connected: false })
+  mockApi.campaigns.mockResolvedValue([])
+  mockApi.productChat.mockResolvedValue({ id: 'c1', messages: [], answering: false })
+  mockApi.productFile.mockResolvedValue(new Blob(['x']))
 })
 afterEach(cleanup)
 
@@ -286,31 +290,10 @@ describe('customer portal', () => {
 })
 
 describe('staff portal', () => {
-  const PRODUCT = { id: 'p1', title: 'AI Resume Pack', category: 'Career', opportunity_score: 92, problem: 'Resumes are slow to write.' }
   beforeEach(() => {
     window.location.hash = '#portal'
     mockApi.getToken.mockReturnValue('token')
     mockApi.account.mockResolvedValue({ role: 'admin', email: 'me@atom5engineering.com' })
-    mockApi.adminProducts.mockResolvedValue([PRODUCT])
-  })
-
-  it('shows digital products even when campaign storage is unavailable', async () => {
-    mockApi.adminCampaigns.mockRejectedValue(new Error('Campaign storage is unavailable.'))
-    render(<App />)
-    expect(await screen.findByRole('button', { name: /AI Resume Pack/ })).toBeTruthy()
-    expect(screen.getByText('Campaign storage is unavailable.')).toBeTruthy()
-  })
-
-  it('saves a sale price and an ad spend limit for a product', async () => {
-    const user = userEvent.setup()
-    mockApi.saveProductSales.mockImplementation(async (id, sales) => ({ ...PRODUCT, ...sales }))
-    render(<App />)
-    await user.type(await screen.findByLabelText('Sale price (USD)'), '19.99')
-    await user.type(screen.getByLabelText('Ad spend limit (USD)'), '200')
-    expect(screen.getByText(/need to sell 11 to earn back/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Save price and limit' }))
-    expect(mockApi.saveProductSales).toHaveBeenCalledWith('p1', { price_cents: 1999, ad_spend_limit_cents: 20000 })
-    expect(await screen.findByText(/spent \$0\.00 of \$200\.00/)).toBeTruthy()
   })
 
   it('shows each product with its one form, ads and spend, and sends the price staff type in', async () => {
@@ -449,5 +432,195 @@ describe('staff portal', () => {
     expect(tile(ben, 'Spent on ads')).toContain('$7.00')
     expect(ben.queryByLabelText('Product or service')).toBeNull()
     expect((await card('New Shop')).queryByText('Ad analytics')).toBeNull()
+  })
+})
+
+describe('digital products', () => {
+  const ALL = { content: 1, cover: 1, page: 1, ad: 1, picture: 1 }
+  const PRODUCT = {
+    id: 'planner-1', idea_id: 'idea-1', title: 'Calm Planner', category: 'Wellness', price_cents: null, suggested_price_cents: 1200, price_reason: 'Others ask about this.', ad_spend_limit_cents: 0,
+    versions: ALL, latest: ALL, sales_count: 0, sales_cents: 0, updated_at: '1', kept_per_sale_cents: null, working: null, problem: null, ready: true, live: false, unpublished_changes: false,
+    sales_link: 'https://www.shop.example/p/planner-1'
+  }
+  const DETAIL = {
+    files: { name: 'Calm-Planner.pdf', bytes: 222000, form: '16-page PDF', pictures: 2 }, check: { passed: true, problems: [], notes: [] }, outline: { subtitle: 'One page a day', sections: ['Plan a day'], sheets: [] },
+    ad: { headline: 'Your day on one page', primary_text: 'A planner for busy heads.', description: 'Download today', call_to_action: 'Shop now', audience: { age_min: 25, age_max: 55, interests: ['Planners'], note: 'People who like paper' }, where_to_sell: 'Start with Instagram.' },
+    picture: { description: 'The planner on a desk' }
+  }
+  const IDEA = { id: 'idea-1', title: 'Planner for busy heads', category: 'Wellness', problem: 'Days get lost.', gap: 'Too much on a page.', opportunity_score: 42, demand_score: 70, competition_score: 80, reasons: 'Many exist already.' }
+  let shelf
+
+  beforeEach(() => {
+    window.location.hash = '#portal'
+    mockApi.getToken.mockReturnValue('token')
+    mockApi.account.mockResolvedValue({ role: 'admin', email: 'me@atom5engineering.com' })
+    shelf = { products: [PRODUCT], removed: [], ads_connected: false }
+    mockApi.products.mockImplementation(async () => shelf)
+    mockApi.product.mockImplementation(async (id) => ({ ...shelf.products.find((item) => item.id === id), ...DETAIL }))
+    mockApi.ideas.mockResolvedValue({ ideas: [IDEA], removed: [] })
+    mockApi.productPage.mockResolvedValue({ html: '<h1>Buy the planner</h1>' })
+    URL.createObjectURL = vi.fn(() => 'blob:picture')
+    URL.revokeObjectURL = vi.fn()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+  })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  const change = (values, id = PRODUCT.id) => { shelf = { ...shelf, products: shelf.products.map((item) => (item.id === id ? { ...item, ...values, updated_at: `${item.updated_at}+` } : item)) } }
+
+  it('turns a market idea into a product and follows the work until it is done', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    shelf = { ...shelf, products: [] }
+    mockApi.makeProduct.mockImplementation(async () => {
+      const started = { ...PRODUCT, title: IDEA.title, versions: {}, latest: {}, ready: false, working: 'Writing the product' }
+      shelf = { ...shelf, products: [started] }
+      return started
+    })
+    mockApi.product.mockImplementation(async () => ({ ...shelf.products[0], ...(shelf.products[0].ready ? DETAIL : { files: null, check: null, outline: null, ad: null, picture: null }) }))
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Make this a product' }))
+    expect(mockApi.makeProduct).toHaveBeenCalledWith('idea-1')
+    const work = await screen.findByRole('region', { name: IDEA.title })
+    expect(within(work).getByText(/Writing the product\. A new product takes/)).toBeTruthy()
+    expect(within(work).getByRole('button', { name: 'Remove' }).disabled).toBe(true)
+    change({ ...PRODUCT, title: 'Calm Planner' })
+    await vi.advanceTimersByTimeAsync(4500)
+    const done = await screen.findByRole('region', { name: 'Calm Planner' })
+    expect(await within(done).findByText('16-page PDF · 222 KB')).toBeTruthy()
+    expect(within(done).queryByText(/Writing the product/)).toBeNull()
+    const looks = mockApi.products.mock.calls.length
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(mockApi.products.mock.calls.length).toBe(looks)
+  })
+
+  it('sends the chat what is open, and shows what the chat changed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const asked = { role: 'user', text: 'Make it teal', at: '1' }
+    mockApi.askProductChat.mockImplementation(async () => {
+      const waiting = { id: 'c1', messages: [asked], answering: true }
+      mockApi.productChat.mockResolvedValue(waiting)
+      return waiting
+    })
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Ad' }))
+    await user.type(screen.getByLabelText('Your message'), 'Make it teal{Enter}')
+    expect(mockApi.askProductChat).toHaveBeenCalledWith({ text: 'Make it teal', product_id: 'planner-1', part: 'ad' })
+    expect(await screen.findByText('Thinking…')).toBeTruthy()
+    // The answer comes with a product that was not there before, so that one opens.
+    mockApi.productChat.mockResolvedValue({ id: 'c1', messages: [asked, { role: 'assistant', text: 'I made **two** planners.', at: '2' }], answering: false })
+    shelf = { ...shelf, products: [{ ...PRODUCT, id: 'planner-2', title: 'Teal Planner' }, PRODUCT] }
+    await vi.advanceTimersByTimeAsync(2500)
+    expect((await screen.findByText('two')).tagName).toBe('STRONG')
+    expect(await screen.findByRole('region', { name: 'Teal Planner' })).toBeTruthy()
+    expect(screen.getByLabelText('Your message').value).toBe('')
+    // An idea can be the subject too, or nothing at all.
+    await user.click(screen.getByRole('button', { name: 'Discuss' }))
+    await user.type(screen.getByLabelText('Your message'), 'Is it any good?')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(mockApi.askProductChat).toHaveBeenLastCalledWith({ text: 'Is it any good?', idea_id: 'idea-1' })
+  })
+
+  it('previews the product, the page and the ad', async () => {
+    const user = userEvent.setup()
+    const saved = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { saved.push(this.download) })
+    render(<App />)
+    const work = await screen.findByRole('region', { name: 'Calm Planner' })
+    await user.click(await within(work).findByRole('button', { name: 'Download the product' }))
+    expect(mockApi.productFile).toHaveBeenCalledWith('planner-1', 'download')
+    await waitFor(() => expect(saved).toEqual(['Calm-Planner.pdf']))
+    click.mockRestore()
+    expect((await within(work).findByRole('img', { name: 'Cover of Calm Planner' })).src).toBe('blob:picture')
+    await user.click(within(work).getByRole('button', { name: 'Look at page picture 2' }))
+    expect(await screen.findByRole('dialog', { name: 'Calm Planner' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    await user.click(within(work).getByRole('button', { name: 'Sales page' }))
+    const page = await within(work).findByTitle('The sales page')
+    expect(page.getAttribute('sandbox')).toBe('') // Nothing on the page can run or be sent from here.
+    expect(page.getAttribute('srcdoc')).toContain('Buy the planner')
+    expect(within(work).queryByRole('link', { name: PRODUCT.sales_link })).toBeNull()
+
+    await user.click(within(work).getByRole('button', { name: 'Ad' }))
+    const ad = within(work).getByRole('figure', { name: 'The ad on Facebook' })
+    for (const text of ['shop.example', 'Your day on one page', 'Shop now']) expect(within(ad).getByText(text)).toBeTruthy()
+    await user.click(within(work).getByRole('button', { name: 'Instagram' }))
+    expect(within(work).getByRole('figure', { name: 'The ad on Instagram' })).toBeTruthy()
+    await user.click(within(work).getByRole('button', { name: 'Copy the text' }))
+    expect(await window.navigator.clipboard.readText()).toContain('Headline: Your day on one page')
+    expect(within(work).getByText(/Meta Ads is not connected yet/)).toBeTruthy()
+    expect(within(work).queryByRole('button', { name: 'Prepare this ad' })).toBeNull()
+  })
+
+  it('puts a product on sale only with a passed check and a saved price', async () => {
+    const user = userEvent.setup()
+    mockApi.saveProductSales.mockImplementation(async (id, sales) => change({ ...sales, kept_per_sale_cents: 1815 }))
+    mockApi.publishProduct.mockImplementation(async () => change({ live: true }))
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Price and sale' }))
+    expect(screen.getByRole('button', { name: 'Put on sale' }).disabled).toBe(true)
+    const price = screen.getByLabelText('Sale price (USD)')
+    expect(price.value).toBe('12.00')
+    await user.clear(price)
+    await user.type(price, '19')
+    await user.type(screen.getByLabelText('Most to spend on ads (USD)'), '200')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mockApi.saveProductSales).toHaveBeenCalledWith('planner-1', { price_cents: 1900, ad_spend_limit_cents: 20000 })
+    expect(await screen.findByText('$18.15')).toBeTruthy()
+    expect(screen.getByText(/you need 12 sales/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Put on sale' }))
+    expect(window.confirm.mock.lastCall[0]).toContain('$19.00')
+    expect(await screen.findByRole('link', { name: PRODUCT.sales_link })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Put on sale' })).toBeNull()
+  })
+
+  it('shows what the safety check found, goes back to older versions, and can remove and bring back', async () => {
+    const user = userEvent.setup()
+    change({ versions: { ...ALL, content: 2 }, latest: { ...ALL, content: 2 }, price_cents: 1900 })
+    mockApi.product.mockImplementation(async () => ({ ...shelf.products[0], ...DETAIL, check: { passed: false, problems: ['The page counts 3 lists, but there are 2.'], notes: [] } }))
+    render(<App />)
+    expect(await screen.findByText('The page counts 3 lists, but there are 2.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Fix it with the chat' }))
+    expect(screen.getByLabelText('Your message').value).toBe('Please fix what the safety check found.')
+    await user.click(screen.getByRole('button', { name: 'Older version of product' }))
+    expect(mockApi.useProductVersion).toHaveBeenCalledWith('planner-1', 'content', 1)
+    expect(screen.getByRole('button', { name: 'Newer version of product' }).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Price and sale' }))
+    expect(screen.getByRole('button', { name: 'Put on sale' }).disabled).toBe(true)
+    mockApi.removeProduct.mockImplementation(async () => { shelf = { ...shelf, products: [], removed: [PRODUCT] } })
+    await user.click(within(screen.getByRole('region', { name: 'Calm Planner' })).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText(/No products yet/)).toBeTruthy()
+    mockApi.restoreProduct.mockImplementation(async () => { shelf = { ...shelf, products: [PRODUCT], removed: [] } })
+    await user.click(screen.getByRole('button', { name: 'Bring back' }))
+    expect(mockApi.restoreProduct).toHaveBeenCalledWith('planner-1')
+    expect(await screen.findByRole('region', { name: 'Calm Planner' })).toBeTruthy()
+  })
+
+  it('offers another try after work that failed, and shows the products even when one part cannot be read', async () => {
+    const user = userEvent.setup()
+    change({ problem: 'The AI agent did not return a usable answer', ready: false })
+    mockApi.campaigns.mockRejectedValue(new Error('Campaign storage is unavailable.'))
+    render(<App />)
+    const work = await screen.findByRole('region', { name: 'Calm Planner' })
+    expect(within(work).getByText('Not finished')).toBeTruthy()
+    await user.click(within(work).getByRole('button', { name: 'Try again' }))
+    expect(mockApi.retryProduct).toHaveBeenCalledWith('planner-1')
+    expect((await screen.findAllByText('Campaign storage is unavailable.')).length).toBeTruthy()
+  })
+
+  it('starts an ad only once Meta is connected, and says what it costs', async () => {
+    const user = userEvent.setup()
+    shelf = { ...shelf, ads_connected: true }
+    mockApi.campaigns.mockResolvedValue([{ id: 'k1', product_id: 'planner-1', status: 'draft', headline: 'Your day', daily_budget_cents: 500, spend_cents: 0 }, { id: 'k2', product_id: 'other', status: 'draft', headline: 'Not this one', daily_budget_cents: 100, spend_cents: 0 }])
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Ad' }))
+    await user.type(await screen.findByLabelText('Budget per day (USD)'), '7.50')
+    await user.click(screen.getByRole('button', { name: 'Prepare this ad' }))
+    expect(mockApi.createCampaign).toHaveBeenCalledWith('planner-1', 750)
+    expect(screen.queryByText('Not this one')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(window.confirm.mock.lastCall[0]).toContain('$5.00 a day')
+    expect(mockApi.launchCampaign).toHaveBeenCalledWith('k1')
   })
 })

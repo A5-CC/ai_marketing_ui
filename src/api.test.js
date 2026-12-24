@@ -59,6 +59,19 @@ it('sends the ID token and exact sign-up body to authenticated endpoints', async
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
 
+it('fetches private pictures and downloads with the login', async () => {
+  const { api } = await import('./api')
+  const token = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
+  mocks.send.mockResolvedValue({ AuthenticationResult: { IdToken: token, AccessToken: 'access' } })
+  await api.login('me@example.com', 'SecretPassword1!')
+  const file = new Blob(['picture'])
+  const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, blob: async () => file }).mockResolvedValueOnce({ ok: false, status: 404, text: async () => '{"detail": "There is no such picture yet"}' })
+  vi.stubGlobal('fetch', fetchMock)
+  expect(await api.productFile('planner-1', 'pictures/cover?cover=1')).toBe(file)
+  expect(fetchMock.mock.calls[0]).toMatchObject(['https://api.example.com/api/v1/admin/products/planner-1/pictures/cover?cover=1', { headers: { Authorization: `Bearer ${token}` } }])
+  await expect(api.productFile('planner-1', 'pictures/page-9')).rejects.toThrow('There is no such picture yet')
+})
+
 it('disables legacy login when the Cognito client is missing', async () => {
   vi.stubEnv('VITE_COGNITO_USER_POOL_CLIENT_ID', '')
   const { api } = await import('./api')

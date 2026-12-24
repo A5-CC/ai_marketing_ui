@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { money, shortDate } from '../money'
 import { AllAds, CustomerAnalytics } from './Analytics'
+import DigitalProducts from './DigitalProducts'
 import LeadPrice from './LeadPrice'
 import LeadRecord from './LeadRecord'
-import MarketIdeas from './MarketIdeas'
 import { AdResults, OfferingAds, OfferingForm } from './OfferingAds'
 import ProductStatus from './ProductStatus'
-import ProductWorkspace from './ProductWorkspace'
 import { useAction } from './useAction'
 import WebLink from './WebLink'
 
@@ -110,5 +109,5 @@ function CustomerLeads() {
 
 export default function StaffPortal({ tab }) {
   if (tab === 'leads') return <CustomerLeads />
-  return <><ProductWorkspace /><MarketIdeas /></>
+  return <DigitalProducts />
 }

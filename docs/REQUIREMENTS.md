@@ -64,20 +64,26 @@ Each side has its own ad system. Do not mix them.
 - R5.12 **STRICT: no ad may start until staff have set the lead price** in the portal. The customer must also have accepted it, so a lead is never charged at a price they did not agree to.
 - R5.13 The portal has **ad analytics for staff**: spend and engagement **for each customer, by product or service** and by ad, on the **Customer leads tab**. There is no separate analytics tab. (Changed 2026-12-23.) The same is visible in **Google Analytics**, under the login info@atom5engineering.com.
 - R5.14 The email about a new lead **does not say what the lead cost**. The lead and its cost are listed in the customer's portal, and in the portal of the @atom5engineering.com logins. (Added 2026-12-23.)
-- R5.15 The forms, and so the ads, use a web address of their own that **does not contain "atom5engineering"**. The sales pages for our own digital products stay on atom5engineering.com (R6.8). (Added 2026-12-23.)
+- R5.15 The forms, and so the ads, use a web address of their own that **does not contain "atom5engineering"**. The pages that sell our own digital products are there too (R6.8). (Added 2026-12-23, changed 2026-12-24.)
+- R5.16 The forms name us **once, in small letters at the bottom**, with the privacy policy. The consent line links to the privacy policy. (Added 2026-12-23.)
+- R5.17 Once an ad is on Google, the staff portal shows a **clickable link to that ad in Google Ads**, next to the form link, with its status (paused, in review, running, rejected). (Added 2026-12-24.)
 
 ## 6. Digital products (Atom 5 only)
 
-- R6.1 A digital products page, with its own folder in `ai.marketing`, holding the potential products that have been made.
+- R6.1 A digital products page, with its own folder in `ai.marketing`, holding the market ideas and the products that have been made.
 - R6.2 It records where each product was advertised and how much was spent on it.
-- R6.3 A chatbot on that page creates a digital product of the user's choosing, and can **change** an existing product when asked.
+- R6.3 A chatbot on that page does the market research and creates a digital product of the user's choosing, just as the market idea defines it or with extra wishes. It can also **change** what exists when asked: the market ideas, the product itself, its sales page and its ad. Products can be added, removed and tuned from the chat. (Extended 2026-12-24.)
 - R6.4 The AI does market research using Meta Ads and Google Ads data to judge how marketable a product is.
 - R6.5 The page says how and where to market the product. The user decides how and where to sell it.
 - R6.6 A **safety and compliance check must pass before** a product is created and deployed.
 - R6.7 Products are downloadable for now: mp4, mp3 or similar.
-- R6.8 The ad sends buyers to an **atom5engineering.com** link, with Stripe payment and then the download.
+- R6.8 The ad sends buyers to a **landing page at the same web address as the forms**, with Stripe payment and then the download. (Changed 2026-12-24.)
 - R6.9 A campaign selling a product can be stopped.
 - R6.10 A page for Atom 5 employees to review the leads generated for customers.
+- R6.11 A **button on each market idea** turns it into a product. (Added 2026-12-24.)
+- R6.12 Staff can **preview** a product, also by downloading it, and preview its ad and its sales page. (Added 2026-12-24.)
+- R6.13 Every ad gets a **convincing and beautiful picture**, so that it stands out. (Added 2026-12-24.)
+- R6.14 Ideas, products, sales pages and ads are all saved **neatly in S3**. (Added 2026-12-24.)
 
 ## 7. Look and feel
 

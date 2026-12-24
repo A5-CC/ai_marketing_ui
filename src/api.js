@@ -96,7 +96,7 @@ function getAuthToken() {
   return authToken
 }
 
-async function request(path, options = {}) {
+async function answer(path, options = {}) {
   if (!getAuthToken()) throw new Error('Your session has expired. Log out and sign in again.')
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
@@ -116,9 +116,10 @@ async function request(path, options = {}) {
     error.status = res.status
     throw error
   }
-
-  return res.json()
+  return res
 }
+
+const request = async (path, options) => (await answer(path, options)).json()
 
 function send(method, path, body) {
   return request(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -185,15 +186,6 @@ export const api = {
     ConfirmationCode: code.trim(),
     Password: newPassword
   })),
-  getGraph: (limit = 12) => request(`/api/v1/dashboard/graph?limit=${limit}`),
-  getIdeas: (query = '', limit = 25) =>
-    request(`/api/v1/ideas?query=${encodeURIComponent(query)}&limit=${limit}`),
-  getIdeaById: (ideaId) => request(`/api/v1/ideas/${ideaId}`),
-  searchMarket: (query, maxResults = 10) =>
-    request('/api/v1/search', {
-      method: 'POST',
-      body: JSON.stringify({ query, max_results: maxResults })
-    }),
   // Works without a login, because sign-up comes first.
   searchPlaces: async (text) => {
     const res = await fetch(`${API_BASE_URL}/api/v1/places?q=${encodeURIComponent(text)}`).catch(() => null)
@@ -239,12 +231,29 @@ export const api = {
   publishForm: (customerId, formId, publish) => send('POST', `/api/v1/admin/customers/${customerId}/forms/${formId}/${publish ? 'publish' : 'unpublish'}`),
   reviewResponse: (customerId, responseId, approve) => send('POST', `/api/v1/admin/customers/${customerId}/responses/${responseId}/review`, { approve }),
   deliverLead: (customerId, leadId) => send('POST', `/api/v1/admin/customers/${customerId}/leads/${leadId}/deliver`),
-  adminProducts: () => request('/api/v1/admin/products'),
-  saveProductSales: (productId, sales) => send('PUT', `/api/v1/admin/products/${encodeURIComponent(productId)}/sales`, sales),
-  adminCampaigns: () => request('/api/v1/admin/campaigns'),
-  createAdminCampaign: (productId, payload) => request(`/api/v1/admin/products/${encodeURIComponent(productId)}/campaigns`, { method: 'POST', body: JSON.stringify(payload) }),
-  launchAdminCampaign: (campaignId) => request(`/api/v1/admin/campaigns/${encodeURIComponent(campaignId)}/launch`, { method: 'POST' }),
-  stopAdminCampaign: (campaignId) => request(`/api/v1/admin/campaigns/${encodeURIComponent(campaignId)}/stop`, { method: 'POST' }),
+  ideas: () => request('/api/v1/admin/ideas'),
+  makeProduct: (ideaId) => send('POST', `/api/v1/admin/ideas/${ideaId}/product`),
+  removeIdea: (ideaId) => send('POST', `/api/v1/admin/ideas/${ideaId}/remove`),
+  restoreIdea: (ideaId) => send('POST', `/api/v1/admin/ideas/${ideaId}/restore`),
+  products: () => request('/api/v1/admin/products'),
+  product: (productId) => request(`/api/v1/admin/products/${productId}`),
+  // The download and the pictures need the login too, so they cannot be plain links.
+  productFile: async (productId, path) => (await answer(`/api/v1/admin/products/${productId}/${path}`)).blob(),
+  productPage: (productId) => request(`/api/v1/admin/products/${productId}/page`),
+  saveProductSales: (productId, sales) => send('PUT', `/api/v1/admin/products/${productId}/sales`, sales),
+  useProductVersion: (productId, part, version) => send('PUT', `/api/v1/admin/products/${productId}/versions/${part}`, { version }),
+  retryProduct: (productId) => send('POST', `/api/v1/admin/products/${productId}/retry`),
+  publishProduct: (productId) => send('POST', `/api/v1/admin/products/${productId}/publish`),
+  unpublishProduct: (productId) => send('POST', `/api/v1/admin/products/${productId}/unpublish`),
+  removeProduct: (productId) => send('POST', `/api/v1/admin/products/${productId}/remove`),
+  restoreProduct: (productId) => send('POST', `/api/v1/admin/products/${productId}/restore`),
+  campaigns: () => request('/api/v1/admin/campaigns'),
+  createCampaign: (productId, dailyCents) => send('POST', `/api/v1/admin/products/${productId}/campaigns`, { daily_budget_cents: dailyCents }),
+  launchCampaign: (campaignId) => send('POST', `/api/v1/admin/campaigns/${campaignId}/launch`),
+  stopCampaign: (campaignId) => send('POST', `/api/v1/admin/campaigns/${campaignId}/stop`),
+  productChat: () => request('/api/v1/admin/chat'),
+  askProductChat: (message) => send('POST', '/api/v1/admin/chat', message),
+  newProductChat: () => send('POST', '/api/v1/admin/chat/new'),
   logout: () => {
     setAuthToken('')
     accessToken = ''
