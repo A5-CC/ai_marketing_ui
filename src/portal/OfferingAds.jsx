@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import Dialog from '../Dialog'
 import { count, dollars, money, toCents } from '../money'
+import GoogleCampaign, { adState } from './GoogleCampaign'
 import WebLink from './WebLink'
 
 const FORM_STATUS = { draft: 'Not live yet', published: 'Live', unpublished: 'Taken down' }
@@ -43,7 +44,9 @@ function AdLink({ url, live }) {
 }
 
 export function OfferingAds({ customer, offering, busy, act }) {
-  const { ads, form } = offering
+  const { ads, form, google } = offering
+  // Once the ads change here, the ones on Google are different ads.
+  const onGoogle = (number) => !google?.outdated && google?.ads.find((ad) => ad.number === number)
   return (
     <>
       <div className="record-head"><h4>Google ads</h4><span>Shown in: {offering.ad_area.name}</span></div>
@@ -52,12 +55,12 @@ export function OfferingAds({ customer, offering, busy, act }) {
         <div className="ad-list">
           {ads.data.ads.map((ad) => (
             <div className="ad-text" key={ad.number}>
-              <span className="fine-print">Ad {ad.number}</span>
+              <span className="fine-print">Ad {ad.number}{onGoogle(ad.number) && <> · {adState(onGoogle(ad.number))} · <a href={google.link} target="_blank" rel="noopener noreferrer">View ad {ad.number} in Google Ads</a></>}</span>
               <strong>{ad.headlines.slice(0, 3).join(' | ')}</strong>
               <p>{ad.descriptions.slice(0, 2).join(' ')}</p>
               <details><summary>All lines and the link</summary>
                 <ul>{[...ad.headlines, ...ad.descriptions].map((line) => <li key={line}>{line}</li>)}</ul>
-                <p className="breakable">{form ? <AdLink url={`${offering.form_link}?ad=${ad.number}`} live={form.data.status === 'published'} /> : 'The link appears once there is a form.'}</p>
+                <p className="breakable">This ad opens: {form ? <AdLink url={`${offering.form_link}?ad=${ad.number}`} live={form.data.status === 'published'} /> : 'The link appears once there is a form.'}</p>
               </details>
             </div>
           ))}
@@ -70,6 +73,7 @@ export function OfferingAds({ customer, offering, busy, act }) {
       <ul className="steps">
         {offering.launch_steps.map(({ step, done }) => <li key={step} className={done ? 'done' : undefined}><span aria-hidden="true">{done ? '✓' : '○'}</span>{step}<small>{done ? 'Done' : 'To do'}</small></li>)}
       </ul>
+      <GoogleCampaign customer={customer} offering={offering} busy={busy} act={act} />
     </>
   )
 }
@@ -89,16 +93,16 @@ export function AdResults({ customer, offering, busy, act }) {
     <>
       <h4>Spent on ads</h4>
       <p><strong>{money(spent)}</strong> · {count(impressions, 'time')} shown · {count(clicks, 'click')} · {count(leads, 'lead')}{leads > 0 && spent > 0 && <> · {money(spent / leads)} per lead</>}</p>
-      <details className="calculator">
+      {offering.google ? <p className="fine-print">These totals come from Google Ads every half hour.</p> : <details className="calculator">
         <summary>Update the totals from Google Ads</summary>
         <form className="field-grid" onSubmit={save}>
           <label>Spent so far (USD)<input step="0.01" {...field('spent')} /></label>
           <label>Times shown<input step="1" {...field('impressions')} /></label>
           <label>Clicks<input step="1" {...field('clicks')} /></label>
           <button className="outline-button" type="submit" disabled={busy}>Save totals</button>
-          <p className="fine-print">Type the totals Google Ads shows for this product or service, not the change since last time. This fills in by itself once Google Ads is connected.</p>
+          <p className="fine-print">Type the totals Google Ads shows for this product or service, not the change since last time. This fills in by itself once the ads are on Google.</p>
         </form>
-      </details>
+      </details>}
     </>
   )
 }

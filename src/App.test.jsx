@@ -9,7 +9,7 @@ import { clearDraft, clearPendingCard, readDraft, readPendingCard, writeDraft, w
 const mockApi = vi.hoisted(() => {
   const names = ['getToken', 'getEmail', 'signup', 'confirmSignup', 'resendConfirmation', 'login', 'completeNewPassword', 'forgotPassword', 'confirmPasswordReset', 'logout',
     'account', 'finishSignup', 'saveProfile', 'addOffering', 'saveOffering', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
-    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'adAnalytics', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
+    'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'putAdsOnGoogle', 'changeAdBudget', 'resendAds', 'startAds', 'pauseAds', 'syncGoogleAds', 'adAnalytics', 'adminProducts', 'adminCampaigns', 'saveProductSales', 'getIdeas', 'getIdeaById', 'searchMarket']
   return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
 })
 vi.mock('./api', () => ({ api: mockApi, API_BASE_URL: 'https://api.example.com' }))
@@ -372,6 +372,49 @@ describe('staff portal', () => {
     await user.click(first.getByRole('button', { name: 'Calculate' }))
     expect(mockApi.saveLeadPricing).toHaveBeenCalledWith('c1', 'offering_0', { industry: 'Home and home improvement', market_rate_cents: null, markup_percent: 30 })
     expect(first.getByText(/cost more than the market rate/)).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
+  it('puts ads on Google paused, links to them, and starts them only after a warning', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    const link = 'https://ads.google.com/aw/ads?campaignId=9'
+    const ads = { data: { keywords: ['plumber'], negative_keywords: [], ads: [1, 2].map((number) => ({ number, headlines: [`Tap ${number}`, 'b', 'c'], descriptions: ['d', 'e'] })) } }
+    const customer = (done, google) => [{ id: 'c1', business_name: 'Ana', email: 'a@a.test', service: 'active', details: { extra_emails: [] }, offerings: [{
+      id: 'o1', name: 'Taps', ad_area: { name: 'Texas' }, form: null, ads, results: { ad_spend_cents: 0, impressions: 0, clicks: 0 }, lead_count: 0, responses: [], leads: [],
+      launch_steps: [{ step: 'The form is live', done }], google, pricing: { inputs: null, saved_at: null, result: null, price: { agreed_cents: 500, offered_cents: null, currency: 'usd' } } }] }]
+    const google = { state: 'paused', daily_budget_cents: 500, max_click_cents: 200, outdated: false, link, ads: [{ number: 1, state: 'rejected', topics: ['capitalization'] }, { number: 2, state: 'approved', topics: [] }] }
+    mockApi.leadMarketRates.mockResolvedValue({ industries: {} })
+    mockApi.adAnalytics.mockResolvedValue({ google_analytics: false, products: [] })
+    mockApi.customers.mockResolvedValueOnce(customer(false, null)).mockResolvedValueOnce(customer(true, null)).mockResolvedValueOnce(customer(true, google))
+      .mockResolvedValue(customer(true, { ...google, state: 'running', outdated: true }))
+    const first = render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
+    await screen.findByText('Before the ads can start')
+    expect(screen.queryByText('Put these ads on Google')).toBeNull()
+    first.unmount()
+
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Customer leads' }))
+    await user.type(await screen.findByLabelText(/Budget per day/), '5')
+    await user.type(screen.getByLabelText(/Most for one click/), '2')
+    await user.click(screen.getByRole('button', { name: 'Create on Google, paused' }))
+    expect(mockApi.putAdsOnGoogle).toHaveBeenCalledWith('c1', 'o1', { daily_budget_cents: 500, max_click_cents: 200 })
+    expect((await screen.findByRole('link', { name: 'View ad 1 in Google Ads' })).getAttribute('href')).toBe(link)
+    expect(screen.getByText(/Rejected by Google: capitalization/)).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Start the ads' }))
+    expect(confirm.mock.calls[0][0]).toContain('$5.00 a day')
+    expect(mockApi.startAds).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: 'Start the ads' }))
+    expect(mockApi.startAds).toHaveBeenCalledWith('c1', 'o1')
+    // The ads were rewritten here, so the ones shown are not the ones on Google.
+    expect(await screen.findByText(/Google still has the old ones/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'View ad 1 in Google Ads' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Pause the ads' }))
+    expect(mockApi.pauseAds).toHaveBeenCalledWith('c1', 'o1')
     vi.unstubAllGlobals()
   })
 
