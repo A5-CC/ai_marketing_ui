@@ -327,7 +327,7 @@ describe('staff portal', () => {
     const form = { id: 'form_1', data: { status: 'published', version: 2, live_version: 1, heading: 'Need a plumber?' } }
     mockApi.leadMarketRates.mockResolvedValue({ source: 'LocaliQ', source_url: 'https://example.com', checked_on: '2026-12-22', industries: { 'Home and home improvement': 9092 } })
     mockApi.customers.mockResolvedValue([{ id: 'c1', business_name: 'Ana Plumbing', email: 'ana@ana.test', service: 'active', details: { website_url: 'https://ana.test', extra_emails: [] },
-      offerings: [offering('offering_0', 'Emergency plumbing', { form, ads, lead_count: 6, leads: [{ id: 'lead_1', created_at: '2026-12-20T12:00:00Z', charge: { amount_cents: 9000, currency: 'usd', status: 'succeeded' },
+      offerings: [offering('offering_0', 'Emergency plumbing', { form, form_link: 'https://forms.example.com/f/form_1', ads, lead_count: 6, leads: [{ id: 'lead_1', created_at: '2026-12-20T12:00:00Z', charge: { amount_cents: 9000, currency: 'usd', status: 'succeeded' },
         data: { status: 'delivered', summary: 'Needs a tap fixed', contact: { name: 'Lee Buyer', email: 'lee@buyer.test', phone: '555' }, answers: [] } }], results: { ad_spend_cents: 60000, impressions: 1200, clicks: 80 },
         launch_steps: [{ step: 'We set the lead price', done: true }], pricing: { inputs: null, saved_at: null, result, price: { agreed_cents: 9000, offered_cents: null, currency: 'usd' } } }), offering('offering_9', 'Water heaters'),
         offering('offering_8', 'Boilers', { pricing: { inputs: null, saved_at: null, result: null, price: { agreed_cents: null, offered_cents: 8000, declined: true, currency: 'usd' } } })] }])
@@ -339,7 +339,7 @@ describe('staff portal', () => {
     expect(screen.getByRole('link', { name: 'https://ana.test' })).toBeTruthy()
     expect(first.getByText('javascript:alert(1)').closest('a')).toBeNull()
     expect(first.getByText(/shown ·/).textContent).toBe('$600.00 · 1,200 times shown · 80 clicks · 6 leads · $100.00 per lead')
-    expect(first.getByText('https://api.example.com/f/form_1?ad=3')).toBeTruthy()
+    expect(first.getByText('https://forms.example.com/f/form_1?ad=3')).toBeTruthy()
     expect(first.getByText('Shown in: 25 miles around Austin, TX')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Waiting for a lead price' }).parentElement.textContent).toContain('Ana Plumbing, Water heaters')
     expect(screen.queryByText('Ana Plumbing, Emergency plumbing')).toBeNull()
