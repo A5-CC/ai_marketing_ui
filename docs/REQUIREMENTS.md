@@ -46,6 +46,7 @@ Each side has its own ad system. Do not mix them.
 - R4.5 Customers can **close the account**, which deletes their S3 folder, their card, and everything else.
 - R4.6 Customers see how much they have been charged: the total, and for which leads. This comes from S3.
 - R4.7 Customers can add **more products or services** in their portal, with the same questions as at sign-up, and change them later.
+- R4.8 Stopping the service and closing the account both **ask "are you sure?" first**, so nobody does either by accident. Closing also needs the word DELETE typed in. (Added 2026-12-23.)
 
 ## 5. Lead generation (Google Ads)
 
@@ -63,6 +64,7 @@ Each side has its own ad system. Do not mix them.
 - R5.12 **STRICT: no ad may start until staff have set the lead price** in the portal. The customer must also have accepted it, so a lead is never charged at a price they did not agree to.
 - R5.13 The portal has **ad analytics for staff**: spend and engagement **for each customer, by product or service** and by ad, on the **Customer leads tab**. There is no separate analytics tab. (Changed 2026-12-23.) The same is visible in **Google Analytics**, under the login info@atom5engineering.com.
 - R5.14 The email about a new lead **does not say what the lead cost**. The lead and its cost are listed in the customer's portal, and in the portal of the @atom5engineering.com logins. (Added 2026-12-23.)
+- R5.15 The forms, and so the ads, use a web address of their own that **does not contain "atom5engineering"**. The sales pages for our own digital products stay on atom5engineering.com (R6.8). (Added 2026-12-23.)
 
 ## 6. Digital products (Atom 5 only)
 

@@ -220,7 +220,20 @@ function Card({ account }) {
   )
 }
 
+function AreYouSure({ title, yes, no, busy, onYes, onClose, children }) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      {children}
+      <div className="button-row">
+        <button className="solid-button" type="button" onClick={onClose}>{no}</button>
+        <button className="outline-button" type="button" disabled={busy} onClick={onYes}>{yes}</button>
+      </div>
+    </Dialog>
+  )
+}
+
 function CloseAccount({ onClose, onLogOut }) {
+  const [sure, setSure] = useState(false)
   const [typed, setTyped] = useState('')
   const { busy, run, message } = useAction()
 
@@ -233,6 +246,13 @@ function CloseAccount({ onClose, onLogOut }) {
     })
   }
 
+  if (!sure) {
+    return (
+      <AreYouSure title="Are you sure you want to close your account?" yes="Yes, continue" no="No, keep my account" onYes={() => setSure(true)} onClose={onClose}>
+        <p>Your data, your leads and your saved card will be deleted, and we cannot bring them back. If you only want a break, you can stop your service instead.</p>
+      </AreYouSure>
+    )
+  }
   return (
     <Dialog title="Close your account" onClose={onClose}>
       <p>This permanently deletes your business details, leads, emails, charge history and saved card. It cannot be undone.</p>
@@ -248,23 +268,30 @@ function CloseAccount({ onClose, onLogOut }) {
 
 function Service({ account, onChange, onLogOut }) {
   const [closing, setClosing] = useState(false)
+  const [stopping, setStopping] = useState(false)
   const { busy, run, message } = useAction()
   const active = account.service === 'active'
-  const change = () => run(async () => onChange({ ...account, service: (await (active ? api.discontinue() : api.resume())).service }))
+  const change = () => run(async () => { onChange({ ...account, service: (await (active ? api.discontinue() : api.resume())).service }); setStopping(false) })
 
   return (
     <>
       <section className="card narrow">
         <h2>{active ? 'Your service is on' : 'Your service is stopped'}</h2>
         <p>{active ? 'Stopping it closes your lead forms, so there are no new leads and no new charges. Your account and history stay here.' : 'You are not receiving leads or being charged. You can start again whenever you like.'}</p>
-        {message}
-        <button className="outline-button" type="button" disabled={busy} onClick={change}>{active ? 'Stop service' : 'Start service again'}</button>
+        {!stopping && message}
+        <button className="outline-button" type="button" disabled={busy} onClick={active ? () => setStopping(true) : change}>{active ? 'Stop service' : 'Start service again'}</button>
       </section>
       <section className="card narrow">
         <h2>Close account</h2>
         <p>Delete your account, your data and your saved card.</p>
         <button className="outline-button" type="button" onClick={() => setClosing(true)}>Close account</button>
       </section>
+      {stopping && (
+        <AreYouSure title="Are you sure you want to stop your service?" yes={busy ? 'Stopping…' : 'Yes, stop my service'} no="No, keep it on" busy={busy} onYes={change} onClose={() => setStopping(false)}>
+          <p>Your lead forms will close, and you will not get new leads until you start the service again. Your account and history stay here.</p>
+          {message}
+        </AreYouSure>
+      )}
       {closing && <CloseAccount onClose={() => setClosing(false)} onLogOut={onLogOut} />}
     </>
   )
