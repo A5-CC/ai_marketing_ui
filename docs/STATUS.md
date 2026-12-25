@@ -21,6 +21,8 @@ Everything under "Built and tested" is live. If a change also needs a newer serv
 | Staff: one product with its download, pages, sales page on a phone and a computer, versions, safety check, price, ad limit, and putting it on sale (R6.6, R6.8, R6.12, R9.1, R9.2) | `src/portal/ProductDetail.jsx`, `Versions.jsx`, `ProductPicture.jsx` |
 | Staff: the ad as Facebook and Instagram show it, its picture and text to take along, its audience, and campaigns (R6.5, R6.9, R6.13) | `src/portal/ProductAd.jsx` |
 | Staff: market ideas with the button that makes a product; remove and bring back (R6.11) | `src/portal/MarketIdeas.jsx` |
+| Staff: real figures on each market idea with a link to every source, and the button that collects them (R6.4) | `src/portal/Market.jsx` |
+| Staff: what a product could earn after its ads, and its visits and sales by day (R6.15) | `src/portal/Earnings.jsx`, `src/portal/DailyBars.jsx` |
 | Staff: the chat that does research, makes products and changes ideas, products, sales pages and ads (R6.3) | `src/portal/ProductChat.jsx` |
 | Staff: every customer with their details; for each product or service the lead price, its one form, its ads and target area, what is missing before the ads can start, ad spend, review, leads (R5.9 to R5.12, R9.4) | `src/portal/StaffPortal.jsx`, `src/portal/OfferingAds.jsx`, `src/portal/LeadPrice.jsx` |
 | Staff: send the ads to Google, start and pause them, link to each ad in Google Ads with its status (R5.17) | `src/portal/GoogleCampaign.jsx` |
@@ -29,7 +31,7 @@ Everything under "Built and tested" is live. If a change also needs a newer serv
 ## Not built
 
 - The Meta Ads connection. Until then the page offers the ad's picture to download and its text to copy, and hides the campaign form.
-- Real market figures for the research. Scores are the AI's own estimate, and the page says so.
+- Figures from Meta about an idea. They come with the connection.
 - Audio and video products.
 
 ## Decisions
@@ -39,6 +41,8 @@ Everything under "Built and tested" is live. If a change also needs a newer serv
 - The chat knows which product, part or idea is open; "About:" above the message box shows it and can be cleared.
 - Pictures of products need the login, so they are fetched and shown as local addresses. A version never changes, so each is fetched once.
 - The preview of a sales page runs in a sandboxed frame.
+- Every figure on a market idea comes from the server with the page it stands on, and is shown with that link. The scores are the AI's judgment, and the page says so. The portal works out nothing itself.
+- Numbers in brackets in a chat answer are links to the pages it names, listed below it. An address that is not a web address is shown as plain text.
 - Card numbers go straight to Stripe. This app only ever holds Stripe's reference, the brand and the last four digits.
 - The details and card given at sign-up wait in the browser for up to a day, in any tab, until the first login, and are only ever sent to the account with the same email.
 - What customers call "products and services" is called an "offering" in the code, to keep it apart from Atom 5's own digital products.

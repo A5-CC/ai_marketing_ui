@@ -73,7 +73,7 @@ Each side has its own ad system. Do not mix them.
 - R6.1 A digital products page, with its own folder in `ai.marketing`, holding the market ideas and the products that have been made.
 - R6.2 It records where each product was advertised and how much was spent on it.
 - R6.3 A chatbot on that page does the market research and creates a digital product of the user's choosing, just as the market idea defines it or with extra wishes. It can also **change** what exists when asked: the market ideas, the product itself, its sales page and its ad. Products can be added, removed and tuned from the chat. (Extended 2026-12-24.)
-- R6.4 The AI does market research using Meta Ads and Google Ads data to judge how marketable a product is.
+- R6.4 The AI does market research with **real figures, each with its source and date**, to judge how marketable a product is. A figure is never invented, and a guess is called a guess. (Changed 2026-12-24: the owner had seen made-up sales figures and asked for accurate ones. The first plan, data from Meta Ads and Google Ads, is only partly possible: see `STATUS.md`.)
 - R6.5 The page says how and where to market the product. The user decides how and where to sell it.
 - R6.6 A **safety and compliance check must pass before** a product is created and deployed.
 - R6.7 Products are downloadable for now: mp4, mp3 or similar.
@@ -84,6 +84,7 @@ Each side has its own ad system. Do not mix them.
 - R6.12 Staff can **preview** a product, also by downloading it, and preview its ad and its sales page. (Added 2026-12-24.)
 - R6.13 Every ad gets a **convincing and beautiful picture**, so that it stands out. (Added 2026-12-24.)
 - R6.14 Ideas, products, sales pages and ads are all saved **neatly in S3**. (Added 2026-12-24.)
+- R6.15 Staff see **what a product could realistically earn** after its ads, and how many visits and sales its own page has had. (Added 2026-12-24.)
 
 ## 7. Look and feel
 

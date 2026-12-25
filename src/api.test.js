@@ -35,6 +35,16 @@ it('sends signup and verification directly to Cognito without storing the passwo
   await expect(api.signup('owner@example.com', 'SecretPassword1!')).rejects.toThrow(/wait a minute/)
 })
 
+it('asks for a month of ads with the price, the budget and the product', async () => {
+  const { api } = await import('./api')
+  mocks.send.mockResolvedValue({ AuthenticationResult: { IdToken: `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.x` } })
+  await api.login('me@example.com', 'x')
+  const fetch = vi.fn(async () => new Response('{}'))
+  vi.stubGlobal('fetch', fetch)
+  await api.earnings(1900, 1000, 'planner-1')
+  expect(fetch.mock.lastCall[0]).toBe('https://api.example.com/api/v1/admin/earnings?price_cents=1900&daily_ads_cents=1000&product_id=planner-1')
+})
+
 it('sends the ID token and exact sign-up body to authenticated endpoints', async () => {
   const { api } = await import('./api')
   const token = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, email: 'owner@example.com' }))}.x`

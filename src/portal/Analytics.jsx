@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { money, shortDate } from '../money'
-import DailyBars from './DailyBars'
+import DailyBars, { DailyTable } from './DailyBars'
 
 const PERIODS = [7, 30, 90]
 const DAILY = [['Form visits', 'visits'], ['Forms sent', 'responses'], ['Leads', 'leads']]
@@ -64,12 +64,7 @@ function DayByDay({ products }) {
         </div>
       </div>
       <div className="daily-grid">{DAILY.map(([title, field]) => <DailyBars key={field} title={title} field={field} days={days} />)}</div>
-      <details className="spaced"><summary>Show as a table</summary>
-        <div className="table-scroll"><table className="records numbers">
-          <thead><tr><th>Day</th>{DAILY.map(([title]) => <th key={title}>{title}</th>)}</tr></thead>
-          <tbody>{[...days].reverse().map((day) => <tr key={day.day}><td>{shortDate(`${day.day}T12:00:00`)}</td>{DAILY.map(([, field]) => <td key={field}>{whole(day[field])}</td>)}</tr>)}</tbody>
-        </table></div>
-      </details>
+      <DailyTable days={days} columns={DAILY} />
     </>
   )
 }

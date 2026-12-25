@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { shortDate } from '../money'
 
 const shortDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
@@ -7,6 +8,18 @@ function roundUp(value) {
   if (value <= 5) return 5
   const size = 10 ** Math.floor(Math.log10(value))
   return [1, 2, 3, 4, 5, 6, 8, 10].map((step) => step * size).find((step) => step >= value)
+}
+
+// The same days as figures, for everyone who cannot use the bars.
+export function DailyTable({ days, columns }) {
+  return (
+    <details className="spaced"><summary>Show as a table</summary>
+      <div className="table-scroll"><table className="records numbers">
+        <thead><tr><th>Day</th>{columns.map(([title]) => <th key={title}>{title}</th>)}</tr></thead>
+        <tbody>{[...days].reverse().map((day) => <tr key={day.day}><td>{shortDate(`${day.day}T12:00:00`)}</td>{columns.map(([, field]) => <td key={field}>{day[field].toLocaleString('en-US')}</td>)}</tr>)}</tbody>
+      </table></div>
+    </details>
+  )
 }
 
 export default function DailyBars({ title, days, field }) {

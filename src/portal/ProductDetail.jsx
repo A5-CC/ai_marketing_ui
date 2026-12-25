@@ -3,6 +3,7 @@ import { api } from '../api'
 import Dialog from '../Dialog'
 import { count, dollars, money, toCents } from '../money'
 import Choice from './Choice'
+import Earnings from './Earnings'
 import ProductAd from './ProductAd'
 import ProductPicture, { saveFile } from './ProductPicture'
 import { useAction } from './useAction'
@@ -10,7 +11,7 @@ import Versions from './Versions'
 import WebLink from './WebLink'
 
 export const PARTS = { content: 'the product', page: 'the sales page', ad: 'the ad' }
-const TABS = [['content', 'Product'], ['page', 'Sales page'], ['ad', 'Ad'], ['sale', 'Price and sale']]
+const TABS = [['content', 'Product'], ['page', 'Sales page'], ['ad', 'Ad'], ['sale', 'Price and sale'], ['earnings', 'Earnings']]
 const SCREENS = [['phone', 'On a phone'], ['computer', 'On a computer']]
 
 export function productStatus({ working, problem, live, unpublished_changes: changes, ready }) {
@@ -183,6 +184,7 @@ export default function ProductDetail({ product, campaigns, connected, tab, onTa
       {tab === 'page' && <SalesPage product={product} locked={locked} onUse={use} />}
       {tab === 'ad' && <ProductAd product={product} campaigns={campaigns} connected={connected} busy={busy} locked={locked} run={run} act={act} onUse={use} />}
       {tab === 'sale' && <Sale key={`${product.price_cents}/${product.ad_spend_limit_cents}/${product.suggested_price_cents}`} product={product} spent={spent} connected={connected} busy={busy} locked={locked} act={act} />}
+      {tab === 'earnings' && <Earnings key={product.price_cents} product={product} />}
       {product.check?.notes.length > 0 && !product.working && <details className="spaced"><summary>Notes from the safety check</summary><ul>{product.check.notes.map((note) => <li key={note}>{note}</li>)}</ul></details>}
     </section>
   )

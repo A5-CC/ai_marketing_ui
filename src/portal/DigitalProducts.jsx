@@ -76,7 +76,7 @@ export default function DigitalProducts() {
   useEffect(() => { loading.run(reload) }, [])
 
   // Look again while the AI is at work.
-  const pause = chat?.answering ? 2000 : shelf?.products.some(({ working }) => working) ? 4000 : 0
+  const pause = chat?.answering ? 2000 : shelf?.products.some(({ working }) => working) || ideas?.ideas.some(({ checking }) => checking) ? 4000 : 0
   useEffect(() => {
     if (!pause) return undefined
     const timer = setTimeout(() => loading.run(reload), pause)
@@ -88,7 +88,7 @@ export default function DigitalProducts() {
     let active = true
     if (summary) loading.run(async () => { const found = await api.product(summary.id); if (active) setDetail(found) })
     return () => { active = false }
-  }, [summary?.id, summary?.updated_at])
+  }, [summary?.id, summary?.updated_at, tab === 'earnings']) // Visits come in without a change to the product.
   const product = summary && (detail?.id === summary.id ? { ...detail, ...summary } : summary)
 
   const idea = ideas?.ideas.find(({ id }) => id === topic)

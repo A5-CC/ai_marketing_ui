@@ -1,10 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
+import WebLink from './WebLink'
 
-const EXAMPLES = ['Which of these ideas would you make first, and why?', 'Find 3 new ideas for small restaurants', 'Make the ad’s picture bolder']
+const EXAMPLES = ['Which of these ideas would you make first, and why?', 'Find 3 new ideas for small restaurants', 'What could a planner for $29 earn with $10 of ads a day?', 'Make the ad’s picture bolder']
 
-// The AI marks important words with two stars.
-function Words({ text }) {
-  return text.split('**').map((part, at) => (at % 2 ? <strong key={at}>{part}</strong> : part))
+// The AI marks important words with two stars, and what it read on a page with the page's number.
+function Words({ text, sources = [] }) {
+  const linked = (part) => part.split(/\[(\d+)\]/).map((piece, at) => {
+    if (at % 2 === 0) return piece
+    const source = sources[piece - 1]
+    return source ? <WebLink key={at} url={source.url} aria-label={`Source ${piece}`}>[{piece}]</WebLink> : `[${piece}]`
+  })
+  return text.split('**').map((part, at) => (at % 2 ? <strong key={at}>{linked(part)}</strong> : <Fragment key={at}>{linked(part)}</Fragment>))
 }
 
 export default function ProductChat({ chat, about, draft, onDraft, onAsk, onNew, onForget, busy, message, open, onOpen, input }) {
@@ -29,7 +35,16 @@ export default function ProductChat({ chat, about, draft, onDraft, onAsk, onNew,
               {EXAMPLES.map((example) => <button key={example} type="button" className="chat-example" onClick={() => onDraft(example)}>{example}</button>)}
             </>
           )}
-          {messages.map(({ role, text, at }) => <div key={`${role}${at}`} className={`chat-message ${role}`}><Words text={text} /></div>)}
+          {messages.map(({ role, text, sources, at }) => (
+            <div key={`${role}${at}`} className={`chat-message ${role}`}>
+              <Words text={text} sources={sources} />
+              {sources && (
+                <details className="chat-sources" open={sources.length <= 5}><summary>{sources.length === 1 ? 'One source' : `${sources.length} sources`}</summary>
+                  <ol>{sources.map(({ title, url }) => <li key={url}><WebLink url={url} title={title}>{title}</WebLink></li>)}</ol>
+                </details>
+              )}
+            </div>
+          ))}
           {answering && <div className="chat-message assistant thinking" role="status">Thinking…</div>}
         </div>
         {message}

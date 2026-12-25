@@ -10,7 +10,7 @@ const mockApi = vi.hoisted(() => {
   const names = ['getToken', 'getEmail', 'signup', 'confirmSignup', 'resendConfirmation', 'login', 'completeNewPassword', 'forgotPassword', 'confirmPasswordReset', 'logout',
     'account', 'finishSignup', 'saveProfile', 'addOffering', 'saveOffering', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
     'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'putAdsOnGoogle', 'changeAdBudget', 'resendAds', 'startAds', 'pauseAds', 'syncGoogleAds', 'adAnalytics',
-    'ideas', 'makeProduct', 'removeIdea', 'restoreIdea', 'products', 'product', 'productFile', 'productPage', 'saveProductSales', 'useProductVersion', 'retryProduct', 'publishProduct', 'unpublishProduct',
+    'ideas', 'checkIdea', 'earnings', 'makeProduct', 'removeIdea', 'restoreIdea', 'products', 'product', 'productFile', 'productPage', 'saveProductSales', 'useProductVersion', 'retryProduct', 'publishProduct', 'unpublishProduct',
     'removeProduct', 'restoreProduct', 'campaigns', 'createCampaign', 'launchCampaign', 'stopCampaign', 'productChat', 'askProductChat', 'newProductChat']
   return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
 })
@@ -447,7 +447,22 @@ describe('digital products', () => {
     ad: { headline: 'Your day on one page', primary_text: 'A planner for busy heads.', description: 'Download today', call_to_action: 'Shop now', audience: { age_min: 25, age_max: 55, interests: ['Planners'], note: 'People who like paper' }, where_to_sell: 'Start with Instagram.' },
     picture: { description: 'The planner on a desk' }
   }
-  const IDEA = { id: 'idea-1', title: 'Planner for busy heads', category: 'Wellness', problem: 'Days get lost.', gap: 'Too much on a page.', opportunity_score: 42, demand_score: 70, competition_score: 80, reasons: 'Many exist already.' }
+  const IDEA = { id: 'idea-1', title: 'Planner for busy heads', category: 'Wellness', problem: 'Days get lost.', gap: 'Too much on a page.', opportunity_score: null, demand_score: null, competition_score: null, reasons: null, market: null }
+  const CHECKED = {
+    ...IDEA, opportunity_score: 42, demand_score: 70, competition_score: 80, reasons: 'Many exist already.',
+    market: {
+      checked_at: '2026-12-24T15:00:00+00:00', pages_read: 90, prices: { low: 300, middle: 1250, high: 2000, paid: 3, free: 1 },
+      kinds: [{ name: 'Paper planner', days: 90, sellers: 1051, orders: 1500, all_cents: 2482929, order_cents: 2360, middle_cents: 2400, tenth_cents: 52559, url: 'https://shops.example/paper' },
+        { name: 'Rare planner', days: 90, sellers: 6, orders: 9, all_cents: 13230, order_cents: 1470, middle_cents: 1200, tenth_cents: null, url: 'https://shops.example/rare' }],
+      similar: [{ name: 'Quiet Planner', price_cents: 1250, ratings: 7000, url: 'https://market.example/quiet', site: 'market.example', dated: '2026-07-01' }, { name: 'Starter page', price_cents: 0, ratings: null, url: 'javascript:alert(1)', site: 'odd.example', dated: null }],
+      shops: [{ name: 'QuietShop', sales: 61100, sales_per_week: 110, open_for: '10 years open', url: 'https://market.example/shop', site: 'market.example', dated: null }, { name: 'SmallShop', sales: 90, sales_per_week: 0.4, open_for: null, url: 'https://market.example/small', site: 'market.example', dated: null }],
+      facts: [{ says: '5 million people plan on paper.', quote: '5 million', url: 'https://statistics.example/paper', site: 'statistics.example', dated: '2026-12-04' }]
+    }
+  }
+  const MONTH = {
+    days: 30, ads_cents: 30000, visits: 600, even_buyers_per_100: 4.2, even_price_cents: 5500, checked_on: '2026-12-24', sources: [{ says: 'A click costs this much.', name: 'A study', url: 'https://study.example/' }],
+    months: [['weak', 0.5, 3, -26400], ['typical', 1, 6, -22800], ['strong', 3, 18, -8400]].map(([name, buyers, sales, left]) => ({ name, buyers_per_100: buyers, sales, result_cents: left }))
+  }
   let shelf
 
   beforeEach(() => {
@@ -519,6 +534,85 @@ describe('digital products', () => {
     await user.type(screen.getByLabelText('Your message'), 'Is it any good?')
     await user.click(screen.getByRole('button', { name: 'Send' }))
     expect(mockApi.askProductChat).toHaveBeenLastCalledWith({ text: 'Is it any good?', idea_id: 'idea-1' })
+  })
+
+  it('checks the market of an idea and shows every figure with its source', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    let idea = IDEA
+    mockApi.ideas.mockImplementation(async () => ({ ideas: [idea], removed: [] }))
+    mockApi.checkIdea.mockImplementation(async () => { idea = { ...idea, checking: true, check_problem: null } })
+    mockApi.earnings.mockResolvedValue(MONTH)
+    render(<App />)
+    const card = await screen.findByRole('article', { name: IDEA.title })
+    expect(within(card).getByText(/no figures on this market yet/)).toBeTruthy()
+    expect(card.textContent).not.toContain('/100')
+    await user.click(within(card).getByRole('button', { name: 'Check the market' }))
+    expect(mockApi.checkIdea).toHaveBeenCalledWith('idea-1')
+    expect(await within(card).findByText(/takes a minute or two/)).toBeTruthy()
+    idea = { ...CHECKED, checking: false }
+    await vi.advanceTimersByTimeAsync(4500) // It looks again by itself.
+    expect(await within(card).findByText('$3.00 to $20.00, the middle one $12.50')).toBeTruthy()
+    expect(within(card).getByRole('link', { name: 'QuietShop' }).href).toBe('https://market.example/shop')
+    const sellers = within(card).getByRole('link', { name: 'Paper planner, on Whop' })
+    expect(sellers.href).toBe('https://shops.example/paper')
+    expect(sellers.closest('dd').textContent).toBe('Paper planner, on Whop: half of the 1,051 sellers took in less than $24.00 in 90 days, one in ten more than $526')
+
+    await user.click(within(card).getByRole('button', { name: 'All figures and what it could earn' }))
+    const dialog = await screen.findByRole('dialog', { name: `The market for “${IDEA.title}”` })
+    expect(mockApi.earnings).toHaveBeenCalledWith(2400, 1000, '') // What buyers of such products pay on average.
+    expect(await within(dialog).findByText('At this price, even a strong shop would lose money on these ads.')).toBeTruthy()
+    for (const text of ['-$84.00', 'Free', 'about 110', 'less than 1', 'Many exist already.', '$24,829', '$526', '6 sellers, $14.70 an order on average']) expect(within(dialog).getByText(text)).toBeTruthy()
+    expect(within(dialog).getByRole('link', { name: 'statistics.example, page from Dec 2026' }).href).toBe('https://statistics.example/paper')
+    expect(within(dialog).getByRole('link', { name: 'Quiet Planner' }).href).toBe('https://market.example/quiet')
+    expect(within(dialog).queryByRole('link', { name: 'Starter page' })).toBeNull() // That is no web address.
+    expect(within(dialog).getByText('A study').href).toBe('https://study.example/')
+    const price = within(dialog).getByLabelText('Price (USD)')
+    await user.clear(price)
+    await user.type(price, '49')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(mockApi.earnings).toHaveBeenLastCalledWith(4900, 1000, '')
+    // A check that fails leaves the figures there were.
+    await user.click(within(dialog).getByRole('button', { name: 'Check again' }))
+    expect(within(dialog).getByRole('button', { name: 'Check again' }).disabled).toBe(true)
+    idea = { ...CHECKED, checking: false, check_problem: 'The web search did not answer.' }
+    await vi.advanceTimersByTimeAsync(4500)
+    expect(await within(dialog).findByText('The web search did not answer. These are the figures from before.')).toBeTruthy()
+    expect(within(dialog).getByText('61,100')).toBeTruthy()
+  })
+
+  it('counts visits and sales of a product and works out a month with them', async () => {
+    const user = userEvent.setup()
+    const day = (number, visits, sales) => ({ day: `2026-12-${String(number).padStart(2, '0')}`, visits, sales, sales_cents: sales * 1900 })
+    const results = { visits: 0, sales: 0, sales_cents: 0, days: Array.from({ length: 30 }, (_, at) => day(at + 1, 0, 0)) }
+    mockApi.product.mockImplementation(async () => ({ ...shelf.products[0], ...DETAIL, results }))
+    mockApi.earnings.mockResolvedValue({ ...MONTH, months: [...MONTH.months, { name: 'own', buyers_per_100: 2.5, sales: 15, result_cents: -3000 }] })
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Earnings' }))
+    expect(await screen.findByText('Visits and sales are counted here once it is on sale.')).toBeTruthy()
+    expect(mockApi.earnings).toHaveBeenLastCalledWith(1200, 1000, 'planner-1') // The price the AI suggests, until one is saved.
+    // Whoever comes back to this part sees what happened in the meantime.
+    Object.assign(results, { visits: 120, sales: 3, sales_cents: 5700, days: [...results.days.slice(0, 29), day(30, 120, 3)] })
+    await user.click(screen.getByRole('button', { name: 'Ad' }))
+    await user.click(screen.getByRole('button', { name: 'Earnings' }))
+    expect(await screen.findByText('$57.00')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /Visits, last 30 days: 120/ })).toBeTruthy()
+    expect((await screen.findByText('This page so far')).closest('tr').textContent).toContain('-$30.00')
+  })
+
+  it('links what the chat read on the web', async () => {
+    const sources = [{ title: 'Quiet Planner', url: 'https://market.example/quiet' }, { title: 'Odd page', url: 'javascript:alert(1)' }]
+    const many = Array.from({ length: 6 }, (_, at) => ({ title: `Kind ${at}`, url: `https://many.example/${at}` }))
+    mockApi.productChat.mockResolvedValue({ id: 'c1', answering: false, messages: [
+      { role: 'user', text: 'What do they cost?', at: '1' }, { role: 'assistant', text: 'About **$13 [1]**, one page says [2]. No source [3].', at: '2', sources },
+      { role: 'user', text: 'What sells?', at: '3' }, { role: 'assistant', text: 'These six.', at: '4', sources: many }] })
+    render(<App />)
+    const chat = await screen.findByRole('log')
+    expect((await within(chat).findByRole('link', { name: 'Source 1' })).href).toBe('https://market.example/quiet')
+    expect(within(chat).getByRole('link', { name: 'Quiet Planner' }).target).toBe('_blank')
+    expect(chat.querySelectorAll('a:not([href*="many"])').length).toBe(2)
+    expect(chat.textContent).toContain('About $13 [1], one page says [2]. No source [3].')
+    expect(['2 sources', '6 sources'].map((name) => within(chat).getByText(name).closest('details').open)).toEqual([true, false]) // A long list is folded.
   })
 
   it('previews the product, the page and the ad', async () => {
