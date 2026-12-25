@@ -11,7 +11,7 @@ const mockApi = vi.hoisted(() => {
     'account', 'finishSignup', 'saveProfile', 'addOffering', 'saveOffering', 'searchPlaces', 'card', 'saveCard', 'confirmCard', 'leads', 'acceptPrice', 'closeAccount', 'deleteLogin', 'discontinue', 'resume',
     'customers', 'leadMarketRates', 'saveLeadPricing', 'setLeadPrice', 'createForm', 'publishForm', 'writeAds', 'saveAdResults', 'putAdsOnGoogle', 'changeAdBudget', 'resendAds', 'startAds', 'pauseAds', 'syncGoogleAds', 'adAnalytics',
     'ideas', 'checkIdea', 'earnings', 'makeProduct', 'removeIdea', 'restoreIdea', 'products', 'product', 'productFile', 'productPage', 'saveProductSales', 'useProductVersion', 'retryProduct', 'publishProduct', 'unpublishProduct',
-    'removeProduct', 'restoreProduct', 'campaigns', 'createCampaign', 'launchCampaign', 'stopCampaign', 'productChat', 'askProductChat', 'newProductChat']
+    'removeProduct', 'restoreProduct', 'campaigns', 'createCampaign', 'launchCampaign', 'syncCampaigns', 'stopCampaign', 'productChat', 'askProductChat', 'newProductChat']
   return { usesCognito: true, ...Object.fromEntries(names.map((name) => [name, vi.fn()])) }
 })
 vi.mock('./api', () => ({ api: mockApi, API_BASE_URL: 'https://api.example.com' }))
@@ -703,18 +703,47 @@ describe('digital products', () => {
     expect((await screen.findAllByText('Campaign storage is unavailable.')).length).toBeTruthy()
   })
 
-  it('starts an ad only once Meta is connected, and says what it costs', async () => {
+  const CAMPAIGN = { id: 'k1', product_id: 'planner-1', status: 'paused', headline: 'Your day', daily_budget_cents: 500, spend_cents: 0, impressions: 0, clicks: 0, ad_version: 1, picture_version: 1,
+    places: ['facebook'], interests: ['Planners'], unknown_interests: ['Moon lists'], audience_size: [1000000, 1200000], review: 'in_review', review_reasons: [], note: null, ends_at: null, ads_manager_link: 'https://adsmanager.facebook.com/x', preview: null }
+
+  it('starts an ad only after a warning, and only for a product on sale', async () => {
     const user = userEvent.setup()
     shelf = { ...shelf, ads_connected: true }
-    mockApi.campaigns.mockResolvedValue([{ id: 'k1', product_id: 'planner-1', status: 'draft', headline: 'Your day', daily_budget_cents: 500, spend_cents: 0 }, { id: 'k2', product_id: 'other', status: 'draft', headline: 'Not this one', daily_budget_cents: 100, spend_cents: 0 }])
+    change({ live: true, ad_spend_limit_cents: 5000 })
+    mockApi.campaigns.mockResolvedValue([CAMPAIGN, { ...CAMPAIGN, id: 'k2', product_id: 'other', headline: 'Not this one' }])
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Ad' }))
     await user.type(await screen.findByLabelText('Budget per day (USD)'), '7.50')
-    await user.click(screen.getByRole('button', { name: 'Prepare this ad' }))
+    await user.click(screen.getByRole('button', { name: 'Create on Meta, paused' }))
     expect(mockApi.createCampaign).toHaveBeenCalledWith('planner-1', 750)
     expect(screen.queryByText('Not this one')).toBeNull()
+    expect(screen.getByText(/Moon lists/)).toBeTruthy()
+    window.confirm.mockReturnValueOnce(false)
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(mockApi.launchCampaign).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(window.confirm.mock.lastCall[0]).toContain('$5.00 a day')
+    expect(window.confirm.mock.lastCall[0]).toContain('$50.00')
     expect(mockApi.launchCampaign).toHaveBeenCalledWith('k1')
+  })
+
+  it('shows what a running ad costs and why Meta refused one', async () => {
+    const user = userEvent.setup()
+    shelf = { ...shelf, ads_connected: true }
+    change({ live: false })
+    mockApi.campaigns.mockResolvedValue([
+      { ...CAMPAIGN, status: 'running', ends_at: '2027-01-10T12:00:00+00:00', spend_cents: 1234, impressions: 900, clicks: 1, review: 'accepted' },
+      { ...CAMPAIGN, id: 'k3', headline: 'Refused one', review: 'rejected', review_reasons: ['Personal attributes'], note: 'Stopped, because the product is not on sale.' }])
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Ad' }))
+    expect(await screen.findByText(/Spent \$12\.34.*900 times shown.*1 click/)).toBeTruthy()
+    expect(screen.getByText(/Personal attributes/)).toBeTruthy()
+    expect(screen.getByText('Stopped, because the product is not on sale.')).toBeTruthy()
+    expect(screen.queryByLabelText('Budget per day (USD)')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(mockApi.stopCampaign).toHaveBeenCalledWith('k1')
+    await user.click(screen.getByRole('button', { name: 'Get the latest from Meta' }))
+    expect(mockApi.syncCampaigns).toHaveBeenCalled()
   })
 })

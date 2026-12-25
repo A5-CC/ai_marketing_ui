@@ -252,6 +252,7 @@ export const api = {
   campaigns: () => request('/api/v1/admin/campaigns'),
   createCampaign: (productId, dailyCents) => send('POST', `/api/v1/admin/products/${productId}/campaigns`, { daily_budget_cents: dailyCents }),
   launchCampaign: (campaignId) => send('POST', `/api/v1/admin/campaigns/${campaignId}/launch`),
+  syncCampaigns: () => send('POST', '/api/v1/admin/campaigns/sync'),
   stopCampaign: (campaignId) => send('POST', `/api/v1/admin/campaigns/${campaignId}/stop`),
   productChat: () => request('/api/v1/admin/chat'),
   askProductChat: (message) => send('POST', '/api/v1/admin/chat', message),

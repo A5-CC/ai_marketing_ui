@@ -19,7 +19,8 @@ Everything under "Built and tested" is live. If a change also needs a newer serv
 | Whether a product or service is active, waiting for a price, waiting for an answer, or declined (R9.5) | `src/portal/ProductStatus.jsx` |
 | Staff: the shelf of digital products; keeps asking the server while something is being made (R6.1) | `src/portal/DigitalProducts.jsx` |
 | Staff: one product with its download, pages, sales page on a phone and a computer, versions, safety check, price, ad limit, and putting it on sale (R6.6, R6.8, R6.12, R9.1, R9.2) | `src/portal/ProductDetail.jsx`, `Versions.jsx`, `ProductPicture.jsx` |
-| Staff: the ad as Facebook and Instagram show it, its picture and text to take along, its audience, and campaigns (R6.5, R6.9, R6.13) | `src/portal/ProductAd.jsx` |
+| Staff: the ad as Facebook and Instagram show it, its picture and text to take along, its audience (R6.5, R6.13) | `src/portal/ProductAd.jsx` |
+| Staff: create the ad on Meta paused, start and stop it, its cost, times shown, clicks and Meta's review (R6.2, R6.9) | `src/portal/MetaCampaigns.jsx` |
 | Staff: market ideas with the button that makes a product; remove and bring back (R6.11) | `src/portal/MarketIdeas.jsx` |
 | Staff: real figures on each market idea with a link to every source, and the button that collects them (R6.4) | `src/portal/Market.jsx` |
 | Staff: what a product could earn after its ads, and its visits and sales by day (R6.15) | `src/portal/Earnings.jsx`, `src/portal/DailyBars.jsx` |
@@ -30,8 +31,8 @@ Everything under "Built and tested" is live. If a change also needs a newer serv
 
 ## Not built
 
-- The Meta Ads connection. Until then the page offers the ad's picture to download and its text to copy, and hides the campaign form.
-- Figures from Meta about an idea. They come with the connection.
+- Meta Ads is built but not switched on. Until then the page offers the ad's picture to download and its text to copy, and hides the campaign form.
+- How many people Meta's ads could reach for a market idea. It is shown for each ad put on Meta.
 - Audio and video products.
 
 ## Decisions

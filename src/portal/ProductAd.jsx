@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { api } from '../api'
-import { count, money, toCents } from '../money'
 import Choice from './Choice'
+import MetaCampaigns from './MetaCampaigns'
 import ProductPicture, { saveFile } from './ProductPicture'
 import Versions from './Versions'
 
@@ -14,7 +13,6 @@ const ICONS = {
   Send: 'M21.5 3 2.5 10l7.5 3.5L13.5 21zM10 13.5 21.5 3',
   Save: 'M6 3h12v18l-6-5-6 5z'
 }
-const CAMPAIGN = { draft: 'Not started', launch_requested: 'Starting', stopped: 'Stopped' }
 
 function Icon({ name }) {
   return <svg className="ad-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
@@ -47,35 +45,6 @@ function AdPreview({ product, look }) {
   )
 }
 
-function Campaigns({ product, campaigns, connected, busy, act }) {
-  const [daily, setDaily] = useState('')
-  const own = campaigns.filter((item) => item.product_id === product.id)
-  const create = (event) => { event.preventDefault(); act(() => api.createCampaign(product.id, toCents(daily)), 'Saved. Nothing is spent until you start it.') }
-  const start = (item) => { if (window.confirm(`Start this ad? It spends real money: about ${money(item.daily_budget_cents)} a day.`)) act(() => api.launchCampaign(item.id)) }
-  return (
-    <>
-      <h3>Run it on Facebook and Instagram</h3>
-      {!connected && <p>Meta Ads is not connected yet, so ads cannot be started from here. Until then, download the picture and copy the text to use them yourself.</p>}
-      {connected && (
-        <form className="inline-form" onSubmit={create}>
-          <label>Budget per day (USD)<input type="number" min="1" step="0.01" required value={daily} onChange={(event) => setDaily(event.target.value)} /></label>
-          <button className="outline-button" type="submit" disabled={busy}>Prepare this ad</button>
-        </form>
-      )}
-      {own.map((item) => (
-        <div className="record" key={item.id}>
-          <div className="record-head"><strong>{item.headline}</strong><span>{CAMPAIGN[item.status] || item.status}</span></div>
-          <p>{money(item.daily_budget_cents)} a day · Spent {money(item.spend_cents)} · {count(item.impressions || 0, 'time')} shown · {count(item.clicks || 0, 'click')}</p>
-          <div className="button-row">
-            {connected && item.status === 'draft' && <button className="outline-button" type="button" disabled={busy} onClick={() => start(item)}>Start</button>}
-            {item.status !== 'stopped' && <button className="link-button" type="button" disabled={busy} onClick={() => act(() => api.stopCampaign(item.id), 'Stopped.')}>Stop</button>}
-          </div>
-        </div>
-      ))}
-    </>
-  )
-}
-
 export default function ProductAd({ product, campaigns, connected, busy, locked, run, act, onUse }) {
   const [look, setLook] = useState('facebook')
   const { ad } = product
@@ -100,7 +69,7 @@ export default function ProductAd({ product, campaigns, connected, busy, locked,
           <p>{ad.where_to_sell}</p>
         </div>
       </div>
-      <Campaigns product={product} campaigns={campaigns} connected={connected} busy={busy} act={act} />
+      <MetaCampaigns product={product} campaigns={campaigns} connected={connected} busy={locked} act={act} />
     </>
   )
 }

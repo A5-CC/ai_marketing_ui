@@ -157,7 +157,7 @@ export default function ProductDetail({ product, campaigns, connected, tab, onTa
   const spent = campaigns.filter((item) => item.product_id === product.id).reduce((total, item) => total + (item.spend_cents || 0), 0)
   const failed = !product.working && product.check && !product.check.passed
   const remove = () => {
-    if (window.confirm(`Remove “${product.title}”?${product.live ? ' It goes off sale at once.' : ''} You can bring it back later.`)) act(() => api.removeProduct(product.id))
+    if (window.confirm(`Remove “${product.title}”?${product.live ? ' It goes off sale and its ads stop.' : ''} You can bring it back later.`)) act(() => api.removeProduct(product.id))
   }
 
   return (
