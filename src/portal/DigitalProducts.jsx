@@ -120,7 +120,7 @@ export default function DigitalProducts() {
         {!shelf && !loading.message && <p className="loading" role="status">Loading products…</p>}
         {shelf && <Shelf {...shelf} chosen={summary?.id} onOpen={open} onTalk={(text) => talk(text, '')} onReload={reload} />}
         <div className="workspace" ref={workspace}>
-          {product && <ProductDetail key={product.id} product={product} campaigns={campaigns} connected={shelf.ads_connected} tab={tab} onTab={(next) => { setTab(next); setTopic('product') }} onTalk={(text) => talk(text)} onReload={reload} />}
+          {product && <ProductDetail key={product.id} product={product} campaigns={campaigns} channels={shelf.ad_channels || []} tab={tab} onTab={(next) => { setTab(next); setTopic('product') }} onTalk={(text) => talk(text)} onReload={reload} />}
         </div>
         {ideas && <MarketIdeas {...ideas} products={shelf?.products || []} onMade={made} onOpen={made} onTalk={(text, ideaId = '') => talk(text, ideaId)} onReload={reload} />}
       </div>

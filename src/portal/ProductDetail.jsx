@@ -5,13 +5,14 @@ import { count, dollars, money, toCents } from '../money'
 import Choice from './Choice'
 import Earnings from './Earnings'
 import ProductAd from './ProductAd'
+import ProductSearchAds from './ProductSearchAds'
 import ProductPicture, { saveFile } from './ProductPicture'
 import { useAction } from './useAction'
 import Versions from './Versions'
 import WebLink from './WebLink'
 
-export const PARTS = { content: 'the product', page: 'the sales page', ad: 'the ad' }
-const TABS = [['content', 'Product'], ['page', 'Sales page'], ['ad', 'Ad'], ['sale', 'Price and sale'], ['earnings', 'Earnings']]
+export const PARTS = { content: 'the product', page: 'the sales page', search: 'the Google ads', ad: 'the Meta ad' }
+const TABS = [['content', 'Product'], ['page', 'Sales page'], ['search', 'Google ads'], ['ad', 'Meta ads'], ['sale', 'Price and sale'], ['earnings', 'Earnings']]
 const SCREENS = [['phone', 'On a phone'], ['computer', 'On a computer']]
 
 export function productStatus({ working, problem, live, unpublished_changes: changes, ready }) {
@@ -114,7 +115,7 @@ function Sale({ product, spent, connected, busy, locked, act }) {
     if (window.confirm(`Put “${product.title}” on sale for ${money(product.price_cents)}? Anyone with the link can then buy it, and their card is really charged.`)) act(() => api.publishProduct(product.id), 'It is on sale.')
   }
   function unpublish() {
-    if (window.confirm(`Take “${product.title}” off sale? The page closes at once. People who have paid can still download it.`)) act(() => api.unpublishProduct(product.id), 'It is off sale.')
+    if (window.confirm(`Take “${product.title}” off sale? The page closes and its ads stop at once. People who have paid can still download it.`)) act(() => api.unpublishProduct(product.id), 'It is off sale.')
   }
 
   return (
@@ -149,7 +150,7 @@ function Sale({ product, spent, connected, busy, locked, act }) {
   )
 }
 
-export default function ProductDetail({ product, campaigns, connected, tab, onTab, onTalk, onReload }) {
+export default function ProductDetail({ product, campaigns, channels, tab, onTab, onTalk, onReload }) {
   const { busy, run, message } = useAction()
   const act = (work, done) => run(async () => { await work(); await onReload() }, done)
   const locked = busy || Boolean(product.working)
@@ -182,8 +183,9 @@ export default function ProductDetail({ product, campaigns, connected, tab, onTa
       </div>
       {tab === 'content' && <Inside product={product} busy={busy} locked={locked} run={run} onUse={use} />}
       {tab === 'page' && <SalesPage product={product} locked={locked} onUse={use} />}
-      {tab === 'ad' && <ProductAd product={product} campaigns={campaigns} connected={connected} busy={busy} locked={locked} run={run} act={act} onUse={use} />}
-      {tab === 'sale' && <Sale key={`${product.price_cents}/${product.ad_spend_limit_cents}/${product.suggested_price_cents}`} product={product} spent={spent} connected={connected} busy={busy} locked={locked} act={act} />}
+      {tab === 'ad' && <ProductAd product={product} campaigns={campaigns} channels={channels} busy={busy} locked={locked} run={run} act={act} onUse={use} />}
+      {tab === 'search' && <ProductSearchAds product={product} campaigns={campaigns} channels={channels} locked={locked} act={act} onUse={use} />}
+      {tab === 'sale' && <Sale key={`${product.price_cents}/${product.ad_spend_limit_cents}/${product.suggested_price_cents}`} product={product} spent={spent} connected={channels.length > 0} busy={busy} locked={locked} act={act} />}
       {tab === 'earnings' && <Earnings key={product.price_cents} product={product} />}
       {product.check?.notes.length > 0 && !product.working && <details className="spaced"><summary>Notes from the safety check</summary><ul>{product.check.notes.map((note) => <li key={note}>{note}</li>)}</ul></details>}
     </section>

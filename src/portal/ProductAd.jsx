@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Choice from './Choice'
-import MetaCampaigns from './MetaCampaigns'
+import ProductCampaigns from './ProductCampaigns'
 import ProductPicture, { saveFile } from './ProductPicture'
 import Versions from './Versions'
 
@@ -45,7 +45,7 @@ function AdPreview({ product, look }) {
   )
 }
 
-export default function ProductAd({ product, campaigns, connected, busy, locked, run, act, onUse }) {
+export default function ProductAd({ product, campaigns, channels, busy, locked, run, act, onUse }) {
   const [look, setLook] = useState('facebook')
   const { ad } = product
   if (!ad || !product.versions.picture) return <p>The ad is not made yet.</p>
@@ -69,7 +69,7 @@ export default function ProductAd({ product, campaigns, connected, busy, locked,
           <p>{ad.where_to_sell}</p>
         </div>
       </div>
-      <MetaCampaigns product={product} campaigns={campaigns} connected={connected} busy={locked} act={act} />
+      <ProductCampaigns provider="meta" product={product} campaigns={campaigns} channels={channels} busy={locked} act={act} />
     </>
   )
 }

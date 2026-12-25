@@ -780,6 +780,10 @@ span.product-picture { aspect-ratio: 17 / 22; }
 .screen { position: relative; overflow: hidden; border: 1px solid #444; border-radius: 10px; background: #fff; }
 .screen iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; }
 
+.search-preview { margin: 0; padding: 16px; border-radius: 10px; background: #fff; color: #4d5156; font-size: 14px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.search-preview small { display: block; color: #202124; font-size: 12.5px; }
+.search-preview strong { display: block; margin: 4px 0; color: #1a0dab; font-size: 18px; font-weight: 400; line-height: 1.3; }
+.search-preview p { margin: 0; }
 .ad-preview { margin: 0; overflow: hidden; border-radius: 10px; background: #fff; color: #1c1e21; font-size: 15px; font-weight: 400; line-height: 1.35; }
 .ad-preview .product-picture { border-radius: 0; }
 .ad-preview span.product-picture { aspect-ratio: 4 / 5; }

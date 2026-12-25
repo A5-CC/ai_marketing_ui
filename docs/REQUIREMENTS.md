@@ -13,7 +13,7 @@ Rules marked **STRICT** may not be relaxed without the owner saying so.
 |---|---|---|
 | Who logs in | Customers: any email **not** at `atom5engineering.com` | Atom 5 employees: `@atom5engineering.com` |
 | Purpose | Customers advertise what they sell; we sell them leads | Atom 5 makes and sells its own digital products |
-| Ad system | **Google Ads only**, with forms | **Meta Ads only** (Facebook and Instagram), for now |
+| Ad system | **Google Ads only**, with forms | **Google Ads or Meta Ads** (Facebook and Instagram), chosen by staff for each campaign. Changed by the owner on 2026-12-24; it was Meta only |
 | Money | Customer's card is charged **per lead** | Buyers pay by Stripe for a download |
 
 Each side has its own ad system. Do not mix them.

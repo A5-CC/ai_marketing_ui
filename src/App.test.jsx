@@ -47,7 +47,7 @@ beforeEach(() => {
   mockApi.account.mockResolvedValue(CUSTOMER)
   mockApi.leads.mockResolvedValue(NO_LEADS)
   mockApi.ideas.mockResolvedValue({ ideas: [], removed: [] })
-  mockApi.products.mockResolvedValue({ products: [], removed: [], ads_connected: false })
+  mockApi.products.mockResolvedValue({ products: [], removed: [], ad_channels: [] })
   mockApi.campaigns.mockResolvedValue([])
   mockApi.productChat.mockResolvedValue({ id: 'c1', messages: [], answering: false })
   mockApi.productFile.mockResolvedValue(new Blob(['x']))
@@ -436,7 +436,7 @@ describe('staff portal', () => {
 })
 
 describe('digital products', () => {
-  const ALL = { content: 1, cover: 1, page: 1, ad: 1, picture: 1 }
+  const ALL = { content: 1, cover: 1, page: 1, ad: 1, picture: 1, search: 1 }
   const PRODUCT = {
     id: 'planner-1', idea_id: 'idea-1', title: 'Calm Planner', category: 'Wellness', price_cents: null, suggested_price_cents: 1200, price_reason: 'Others ask about this.', ad_spend_limit_cents: 0,
     versions: ALL, latest: ALL, sales_count: 0, sales_cents: 0, updated_at: '1', kept_per_sale_cents: null, working: null, problem: null, ready: true, live: false, unpublished_changes: false,
@@ -444,6 +444,7 @@ describe('digital products', () => {
   }
   const DETAIL = {
     files: { name: 'Calm-Planner.pdf', bytes: 222000, form: '16-page PDF', pictures: 2 }, check: { passed: true, problems: [], notes: [] }, outline: { subtitle: 'One page a day', sections: ['Plan a day'], sheets: [] },
+    search: { ads: [{ number: 1, headlines: ['Calm day planner', 'One page', 'Download it'], descriptions: ['See your day.', 'Print it.'] }, { number: 2, headlines: ['Plan one day', 'B', 'C'], descriptions: ['D', 'E'] }], keywords: ['daily planner pdf'], negative_keywords: ['free'] },
     ad: { headline: 'Your day on one page', primary_text: 'A planner for busy heads.', description: 'Download today', call_to_action: 'Shop now', audience: { age_min: 25, age_max: 55, interests: ['Planners'], note: 'People who like paper' }, where_to_sell: 'Start with Instagram.' },
     picture: { description: 'The planner on a desk' }
   }
@@ -469,7 +470,7 @@ describe('digital products', () => {
     window.location.hash = '#portal'
     mockApi.getToken.mockReturnValue('token')
     mockApi.account.mockResolvedValue({ role: 'admin', email: 'me@atom5engineering.com' })
-    shelf = { products: [PRODUCT], removed: [], ads_connected: false }
+    shelf = { products: [PRODUCT], removed: [], ad_channels: [] }
     mockApi.products.mockImplementation(async () => shelf)
     mockApi.product.mockImplementation(async (id) => ({ ...shelf.products.find((item) => item.id === id), ...DETAIL }))
     mockApi.ideas.mockResolvedValue({ ideas: [IDEA], removed: [] })
@@ -518,7 +519,7 @@ describe('digital products', () => {
       return waiting
     })
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Ad' }))
+    await user.click(await screen.findByRole('button', { name: 'Meta ads' }))
     await user.type(screen.getByLabelText('Your message'), 'Make it teal{Enter}')
     expect(mockApi.askProductChat).toHaveBeenCalledWith({ text: 'Make it teal', product_id: 'planner-1', part: 'ad' })
     expect(await screen.findByText('Thinking…')).toBeTruthy()
@@ -593,7 +594,7 @@ describe('digital products', () => {
     expect(mockApi.earnings).toHaveBeenLastCalledWith(1200, 1000, 'planner-1') // The price the AI suggests, until one is saved.
     // Whoever comes back to this part sees what happened in the meantime.
     Object.assign(results, { visits: 120, sales: 3, sales_cents: 5700, days: [...results.days.slice(0, 29), day(30, 120, 3)] })
-    await user.click(screen.getByRole('button', { name: 'Ad' }))
+    await user.click(screen.getByRole('button', { name: 'Meta ads' }))
     await user.click(screen.getByRole('button', { name: 'Earnings' }))
     expect(await screen.findByText('$57.00')).toBeTruthy()
     expect(screen.getByRole('img', { name: /Visits, last 30 days: 120/ })).toBeTruthy()
@@ -636,7 +637,7 @@ describe('digital products', () => {
     expect(page.getAttribute('srcdoc')).toContain('Buy the planner')
     expect(within(work).queryByRole('link', { name: PRODUCT.sales_link })).toBeNull()
 
-    await user.click(within(work).getByRole('button', { name: 'Ad' }))
+    await user.click(within(work).getByRole('button', { name: 'Meta ads' }))
     const ad = within(work).getByRole('figure', { name: 'The ad on Facebook' })
     for (const text of ['shop.example', 'Your day on one page', 'Shop now']) expect(within(ad).getByText(text)).toBeTruthy()
     await user.click(within(work).getByRole('button', { name: 'Instagram' }))
@@ -703,19 +704,19 @@ describe('digital products', () => {
     expect((await screen.findAllByText('Campaign storage is unavailable.')).length).toBeTruthy()
   })
 
-  const CAMPAIGN = { id: 'k1', product_id: 'planner-1', status: 'paused', headline: 'Your day', daily_budget_cents: 500, spend_cents: 0, impressions: 0, clicks: 0, ad_version: 1, picture_version: 1,
-    places: ['facebook'], interests: ['Planners'], unknown_interests: ['Moon lists'], audience_size: [1000000, 1200000], review: 'in_review', review_reasons: [], note: null, ends_at: null, ads_manager_link: 'https://adsmanager.facebook.com/x', preview: null }
+  const CAMPAIGN = { id: 'k1', product_id: 'planner-1', status: 'paused', headline: 'Your day', daily_budget_cents: 500, spend_cents: 0, impressions: 0, clicks: 0, provider: 'meta', versions: { ad: 1, picture: 1 },
+    places: ['facebook'], interests: ['Planners'], unknown_interests: ['Moon lists'], audience_size: [1000000, 1200000], review: 'in_review', review_reasons: [], note: null, ends_at: null, manager_link: 'https://adsmanager.facebook.com/x', preview: null }
 
   it('starts an ad only after a warning, and only for a product on sale', async () => {
     const user = userEvent.setup()
-    shelf = { ...shelf, ads_connected: true }
+    shelf = { ...shelf, ad_channels: ['google', 'meta'] }
     change({ live: true, ad_spend_limit_cents: 5000 })
     mockApi.campaigns.mockResolvedValue([CAMPAIGN, { ...CAMPAIGN, id: 'k2', product_id: 'other', headline: 'Not this one' }])
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Ad' }))
+    await user.click(await screen.findByRole('button', { name: 'Meta ads' }))
     await user.type(await screen.findByLabelText('Budget per day (USD)'), '7.50')
     await user.click(screen.getByRole('button', { name: 'Create on Meta, paused' }))
-    expect(mockApi.createCampaign).toHaveBeenCalledWith('planner-1', 750)
+    expect(mockApi.createCampaign).toHaveBeenCalledWith('planner-1', { provider: 'meta', daily_budget_cents: 750 })
     expect(screen.queryByText('Not this one')).toBeNull()
     expect(screen.getByText(/Moon lists/)).toBeTruthy()
     window.confirm.mockReturnValueOnce(false)
@@ -729,13 +730,13 @@ describe('digital products', () => {
 
   it('shows what a running ad costs and why Meta refused one', async () => {
     const user = userEvent.setup()
-    shelf = { ...shelf, ads_connected: true }
+    shelf = { ...shelf, ad_channels: ['google', 'meta'] }
     change({ live: false })
     mockApi.campaigns.mockResolvedValue([
       { ...CAMPAIGN, status: 'running', ends_at: '2027-01-10T12:00:00+00:00', spend_cents: 1234, impressions: 900, clicks: 1, review: 'accepted' },
       { ...CAMPAIGN, id: 'k3', headline: 'Refused one', review: 'rejected', review_reasons: ['Personal attributes'], note: 'Stopped, because the product is not on sale.' }])
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Ad' }))
+    await user.click(await screen.findByRole('button', { name: 'Meta ads' }))
     expect(await screen.findByText(/Spent \$12\.34.*900 times shown.*1 click/)).toBeTruthy()
     expect(screen.getByText(/Personal attributes/)).toBeTruthy()
     expect(screen.getByText('Stopped, because the product is not on sale.')).toBeTruthy()
@@ -745,5 +746,31 @@ describe('digital products', () => {
     expect(mockApi.stopCampaign).toHaveBeenCalledWith('k1')
     await user.click(screen.getByRole('button', { name: 'Get the latest from Meta' }))
     expect(mockApi.syncCampaigns).toHaveBeenCalled()
+  })
+
+  it('offers Google next to Meta, with one limit for both', async () => {
+    const user = userEvent.setup()
+    shelf = { ...shelf, ad_channels: ['google'] }
+    change({ live: true, ad_spend_limit_cents: 5000 })
+    mockApi.campaigns.mockResolvedValue([
+      { ...CAMPAIGN, status: 'running', total_budget_cents: 2000 },
+      { ...CAMPAIGN, id: 'g1', provider: 'google', versions: { search: 1 }, headline: 'On Google', places: ['google'], max_click_cents: 75, interests: undefined, unknown_interests: undefined, audience_size: undefined }])
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Google ads' }))
+    expect(await screen.findByText('Calm day planner | One page | Download it')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Ad 2' }))
+    expect(screen.getByText('Plan one day | B | C')).toBeTruthy()
+    expect(screen.getByText('daily planner pdf')).toBeTruthy()
+    expect(screen.getByText(/\$30\.00 of the ad spend limit is free/)).toBeTruthy()
+    expect(screen.queryByText('Your day')).toBeNull()
+    await user.type(screen.getByLabelText('Budget per day (USD)'), '3')
+    await user.click(screen.getByRole('button', { name: 'Create on Google, paused' }))
+    expect(mockApi.createCampaign).toHaveBeenCalledWith('planner-1', { provider: 'google', daily_budget_cents: 300, max_click_cents: 100 })
+    expect(screen.getByText(/at most \$0\.75 for one click/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(window.confirm.mock.lastCall[0]).toContain('$30.00')
+    expect(mockApi.launchCampaign).toHaveBeenCalledWith('g1')
+    await user.click(screen.getByRole('button', { name: 'Meta ads' }))
+    expect(await screen.findByText(/Meta Ads is not connected yet/)).toBeTruthy()
   })
 })
