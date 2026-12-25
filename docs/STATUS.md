@@ -38,6 +38,7 @@ Everything under "Built and tested" is live. If a change also needs a newer serv
 
 ## Decisions
 
+- The **Digital products tab is hidden** since 2026-12-25, at the owner's wish. Nothing was deleted; to show it again, set `digitalProducts` to `true` in `src/features.js`.
 - Work on a digital product goes on when the page is closed. The page asks again every few seconds only while something is being made or answered.
 - The chat and the buttons do the same things through the same server functions. Putting a product on sale and starting an ad are buttons only.
 - The chat knows which product, part or idea is open; "About:" above the message box shows it and can be cleared.

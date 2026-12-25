@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { features } from '../features'
 import { money, shortDate } from '../money'
 import { AllAds, CustomerAnalytics } from './Analytics'
 import DigitalProducts from './DigitalProducts'
@@ -10,7 +11,7 @@ import ProductStatus from './ProductStatus'
 import { useAction } from './useAction'
 import WebLink from './WebLink'
 
-export const STAFF_TABS = [['products', 'Digital products'], ['leads', 'Customer leads']]
+export const staffTabs = () => [...(features.digitalProducts ? [['products', 'Digital products']] : []), ['leads', 'Customer leads']]
 
 const RESPONSE_STATUS = { received: 'Not checked yet', needs_review: 'Needs your review', match: 'Lead', no_match: 'Not a match', spam: 'Spam', duplicate: 'Duplicate', service_stopped: 'Service stopped' }
 const LEAD_STATUS = { awaiting_charge: 'Waiting to be charged', payment_failed: 'Card declined', paid: 'Paid, email not sent', delivered: 'Paid and sent' }
@@ -108,6 +109,6 @@ function CustomerLeads() {
 }
 
 export default function StaffPortal({ tab }) {
-  if (tab === 'leads') return <CustomerLeads />
-  return <DigitalProducts />
+  if (tab === 'products') return <DigitalProducts />
+  return <CustomerLeads />
 }

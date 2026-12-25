@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { clearDraft, clearPendingCard, isCompleteDraft, readDraft, readPendingCard, sameEmail, signupFrom } from '../onboarding'
 import CustomerPortal, { CUSTOMER_TABS } from './CustomerPortal'
-import StaffPortal, { STAFF_TABS } from './StaffPortal'
+import StaffPortal, { staffTabs } from './StaffPortal'
 import { storeCard } from './storeCard'
 
 // Finish what sign-up started: nothing can be saved until the email is verified and the person logs in.
@@ -55,7 +55,7 @@ export default function Portal({ onLogOut }) {
 
   useEffect(() => { load() }, [])
 
-  const tabs = !account ? [] : account.role === 'admin' ? STAFF_TABS : account.profile ? CUSTOMER_TABS : []
+  const tabs = !account ? [] : account.role === 'admin' ? staffTabs() : account.profile ? CUSTOMER_TABS : []
   const current = tabs.some(([key]) => key === tab) ? tab : tabs[0]?.[0]
 
   return (

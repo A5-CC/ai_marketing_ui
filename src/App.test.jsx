@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { features } from './features'
 import { clearDraft, clearPendingCard, readDraft, readPendingCard, writeDraft, writePendingCard } from './onboarding'
 
 const mockApi = vi.hoisted(() => {
@@ -296,6 +297,14 @@ describe('staff portal', () => {
     mockApi.account.mockResolvedValue({ role: 'admin', email: 'me@atom5engineering.com' })
   })
 
+  it('opens on the customer leads and hides the digital products', async () => {
+    mockApi.customers.mockResolvedValue([])
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'No customers yet' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Digital products' })).toBeNull()
+    expect(mockApi.products).not.toHaveBeenCalled()
+  })
+
   it('shows each product with its one form, ads and spend, and sends the price staff type in', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('confirm', () => true)
@@ -467,6 +476,7 @@ describe('digital products', () => {
   let shelf
 
   beforeEach(() => {
+    features.digitalProducts = true
     window.location.hash = '#portal'
     mockApi.getToken.mockReturnValue('token')
     mockApi.account.mockResolvedValue({ role: 'admin', email: 'me@atom5engineering.com' })
@@ -479,7 +489,7 @@ describe('digital products', () => {
     URL.revokeObjectURL = vi.fn()
     vi.stubGlobal('confirm', vi.fn(() => true))
   })
-  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+  afterEach(() => { features.digitalProducts = false; vi.useRealTimers(); vi.unstubAllGlobals() })
 
   const change = (values, id = PRODUCT.id) => { shelf = { ...shelf, products: shelf.products.map((item) => (item.id === id ? { ...item, ...values, updated_at: `${item.updated_at}+` } : item)) } }
 
